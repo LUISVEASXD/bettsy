@@ -1,0 +1,22 @@
+# Dependencies & virtualenvs
+node_modules/
+tools/images/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Build & test artifacts
+web/dist/
+web/playwright-report/
+web/test-results/
+server/bin/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+
+# NOTE: web/public/img/ and web/src/generated/ ARE committed on purpose
+# so Docker, CI, and GitHub Pages build without downloading ML weights.

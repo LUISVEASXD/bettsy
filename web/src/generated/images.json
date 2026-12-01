@@ -1,0 +1,147 @@
+{
+  "cumple-pasado": {
+    "width": 900,
+    "height": 1600,
+    "color": "#8c867b",
+    "widths": [
+      640,
+      900
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "las-penas-escalinata": {
+    "width": 1536,
+    "height": 2048,
+    "color": "#919492",
+    "widths": [
+      640,
+      1280,
+      1536
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "malecon-columpio": {
+    "width": 1536,
+    "height": 2048,
+    "color": "#7e7564",
+    "widths": [
+      640,
+      1280,
+      1536
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "mirador-espalda": {
+    "width": 1536,
+    "height": 2048,
+    "color": "#8f8c8e",
+    "widths": [
+      640,
+      1280,
+      1536
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "noche-baranda": {
+    "width": 853,
+    "height": 1280,
+    "color": "#2d2620",
+    "widths": [
+      640,
+      853
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "pose-negro": {
+    "width": 1200,
+    "height": 1600,
+    "color": "#645b54",
+    "widths": [
+      640,
+      1200
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "pose-negro-cutout": {
+    "width": 857,
+    "height": 1535,
+    "color": "transparent",
+    "widths": [
+      640,
+      857
+    ],
+    "fallbackExt": "png",
+    "alpha": true
+  },
+  "retrato-bokeh": {
+    "width": 1365,
+    "height": 2048,
+    "color": "#9e94a1",
+    "widths": [
+      640,
+      1280,
+      1365
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "silueta-baile": {
+    "width": 640,
+    "height": 1272,
+    "color": "#73736d",
+    "widths": [
+      640
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "silueta-sol": {
+    "width": 1200,
+    "height": 1600,
+    "color": "#7a786c",
+    "widths": [
+      640,
+      1200
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "sofa-noche": {
+    "width": 1024,
+    "height": 1536,
+    "color": "#6e6346",
+    "widths": [
+      640,
+      1024
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "trabajando": {
+    "width": 1152,
+    "height": 2048,
+    "color": "#706163",
+    "widths": [
+      640,
+      1152
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  },
+  "zoo-gracias": {
+    "width": 576,
+    "height": 960,
+    "color": "#696f59",
+    "widths": [
+      576
+    ],
+    "fallbackExt": "jpg",
+    "alpha": false
+  }
+}

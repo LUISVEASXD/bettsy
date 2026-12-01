@@ -1,0 +1,38 @@
+import '@fontsource/hanken-grotesk/400.css';
+import '@fontsource/hanken-grotesk/500.css';
+import '@fontsource/hanken-grotesk/600.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/mrs-saint-delafield/400.css';
+
+import '../shared/base.css';
+import './v2.css';
+
+import rawEvent from '../../../content/event.json';
+import rawManifest from '../generated/images.json';
+import { mountCalendarActions } from '../shared/calendar';
+import { mountCountdown } from '../shared/countdown';
+import { mountLightbox } from '../shared/lightbox';
+import { mountReadingProgress } from '../shared/progress';
+import { mountQuiz } from '../shared/quiz';
+import { mountReveal } from '../shared/reveal';
+import { mountRsvp } from '../shared/rsvp';
+import type { EventContent, ImageManifest } from '../shared/types';
+
+const eventContent = rawEvent as EventContent;
+const imageManifest = rawManifest as ImageManifest;
+
+mountReveal();
+mountReadingProgress();
+mountCountdown(document.querySelector<HTMLElement>('[data-countdown]'), eventContent.event.startISO);
+mountCalendarActions(eventContent.event, eventContent.name);
+mountLightbox(eventContent.photos, imageManifest);
+
+const rsvpCtrl = mountRsvp(
+  document.querySelector<HTMLElement>('[data-rsvp-root]'),
+  eventContent.rsvp,
+);
+
+mountQuiz(document.querySelector<HTMLElement>('[data-quiz-root]'), eventContent.quiz, (result) => {
+  rsvpCtrl.setQuizScore({ correct: result.correct, total: result.total });
+});

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-EC">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{name}} · Selector de ediciones — {{event.dateLabel}} en {{event.venue}}</title>
+    <meta name="description" content="{{article.dek}}" />
+    <meta name="theme-color" content="#0d0a0b" />
+  </head>
+  <body>
+    <a class="skip-link" href="#ediciones">Ir a las ediciones</a>
+
+    <main class="sel-page" id="ediciones">
+      <header class="sel-header">
+        <p class="sel-meta">{{edition}} · {{event.venue}}, {{event.city}}</p>
+        <h1 class="sel-title">{{name}}</h1>
+        <p class="sel-subtitle">
+          Dos ediciones digitales pensadas como revista para la invitación del {{event.dateLabel}} a las {{event.timeLabel}} Elige una portada para recorrer el artículo, el quiz y la confirmación por WhatsApp.
+        </p>
+      </header>
+
+      <section class="sel-grid" aria-label="Versiones disponibles">
+        <a class="sel-card sel-card-v1" href="{{base}}v1/">
+          <div class="sel-cover sel-cover-v1">
+            {{photo slug="silueta-sol" sizes="(max-width: 768px) 92vw, 44vw" class="sel-cover-img" eager}}
+            <div class="sel-cover-scrim" aria-hidden="true"></div>
+            <div class="sel-cover-overlay">
+              <span class="sel-v1-script">Nueva</span>
+              <span class="sel-v1-title">{{name}}</span>
+              <span class="sel-v1-tag">{{event.dateLabel}}</span>
+            </div>
+          </div>
+          <div class="sel-card-body">
+            <div class="sel-card-top">
+              <h2>Edición V1 · Noir</h2>
+              <span class="sel-badge">Tríptico editorial</span>
+            </div>
+            <p>
+              Inspirada en revista de moda en negro y marfil. Abre con la portada del atardecer en la playa propuesta por Bettsy, collage fotográfico y grilla de cuatro mundos.
+            </p>
+            <span class="sel-cta">
+              <span>Abrir edición Noir</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </div>
+        </a>
+
+        <a class="sel-card sel-card-v2" href="{{base}}v2/">
+          <div class="sel-cover sel-cover-v2">
+            <span class="sel-v2-bg-word" aria-hidden="true">{{name}}</span>
+            <div class="sel-v2-cutout-wrap">
+              {{photo slug="pose-negro-cutout" sizes="(max-width: 768px) 78vw, 340px" class="sel-v2-cutout-img" eager}}
+            </div>
+          </div>
+          <div class="sel-card-body">
+            <div class="sel-card-top">
+              <h2>Edición V2 · Bordeaux</h2>
+              <span class="sel-badge sel-badge-rec">Recomendada</span>
+            </div>
+            <p>
+              Póster editorial en burdeos profundo y tonos nude con recorte en primer plano delante del titular gigante, capítulos de Guayaquil y plan paso a paso de la noche.
+            </p>
+            <span class="sel-cta">
+              <span>Abrir edición Bordeaux</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </div>
+        </a>
+      </section>
+
+      <footer class="sel-footer">
+        <p>{{event.venue}} · {{event.dateLabel}} · {{event.timeLabel}} · {{event.city}}</p>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/selector/main.ts"></script>
+  </body>
+</html>

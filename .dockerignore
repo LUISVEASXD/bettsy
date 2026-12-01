@@ -1,0 +1,13 @@
+.git
+.github
+img/
+tools/
+scripts/
+web/node_modules
+web/dist
+web/playwright-report
+web/test-results
+**/*.log
+README.md
+Makefile
+docker-compose.yml

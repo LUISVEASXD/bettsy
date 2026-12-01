@@ -1,0 +1,208 @@
+{
+  "name": "Bettsy",
+  "edition": "Edición cumpleaños · Diciembre 2026",
+  "event": {
+    "venue": "Santa Birra",
+    "city": "Guayaquil",
+    "mapsUrl": "https://maps.app.goo.gl/3cbA5DaXHYVg2Rp87",
+    "lat": -2.1717412,
+    "lng": -79.9068944,
+    "startISO": "2026-12-05T20:00:00-05:00",
+    "endISO": "2026-12-06T02:00:00-05:00",
+    "dateLabel": "Sábado 5 de diciembre",
+    "timeLabel": "8:00 p. m.",
+    "dressCode": "Elegante, con toques de negro o vino"
+  },
+  "rsvp": {
+    "whatsapp": "593900000000",
+    "placeholder": true,
+    "messageTemplate": "¡Hola Bettsy! 🎉 Soy {nombre} y confirmo mi asistencia a tu cumple el sábado 5 de diciembre en Santa Birra.{acompanante}{quiz}"
+  },
+  "article": {
+    "headline": "Bettsy celebra un año más y Guayaquil ya lo sabe",
+    "dek": "Una edición especial dedicada a su cumpleaños: entre tardes frente al mar, caminatas por Las Peñas, jornadas largas frente a la pantalla y la cita de esta semana en Santa Birra.",
+    "byline": "Por la redacción · Guayaquil, 1 de diciembre de 2026",
+    "readTime": "Lectura de 2 min",
+    "paragraphs": [
+      "Quien recorre la galería de Bettsy descubre rápido cómo se reparte su tiempo en Guayaquil. Un domingo aparece meciéndose junto a la rueda del Malecón o subiendo los escalones de Las Peñas, y al rato está sentada de espaldas en el mirador mirando cómo cae la tarde sobre la ciudad entera. En la playa, cuando el sol baja detrás de las nubes, basta una silueta suya levantando los brazos para resumir las ganas con las que vive cada etapa.",
+      "Detrás de esas postales también está la Bettsy cotidiana: la que pasa horas concentrada frente a la computadora, saca adelante sus pendientes con disciplina y se gana a pulso cada salida del fin de semana. Quienes la conocen de cerca saben que su sonrisa aparece igual en un festejo sencillo con pastel y pizarra que en un cartel divertido del zoológico donde se presta para la broma sin pensarlo dos veces.",
+      "Cuando cae la noche, el tono cambia hacia el negro clásico, los planos con vista a las luces de la ciudad y la energía de celebrar rodeada de su gente. Este sábado 5 de diciembre el punto de encuentro es Santa Birra a partir de las ocho de la noche: la excusa perfecta para brindar por el año que llega, ponerse al día y acompañarla en su propia portada."
+    ],
+    "pullQuote": "Este sábado cambiamos las pantallas y las caminatas por una noche para brindar juntas en Santa Birra."
+  },
+  "timeline": [
+    {
+      "step": "01",
+      "time": "8:00 p. m.",
+      "title": "Llegada",
+      "detail": "Encuentro en Santa Birra, primeros tragos y fotos antes de que se llene la pista.",
+      "todo": true
+    },
+    {
+      "step": "02",
+      "time": "9:00 p. m.",
+      "title": "Brindis",
+      "detail": "Copas arriba por un nuevo año de proyectos, viajes y buenos ratos.",
+      "todo": true
+    },
+    {
+      "step": "03",
+      "time": "10:00 p. m.",
+      "title": "Pastel",
+      "detail": "El deseo del año, las velas y la foto oficial con todos los presentes.",
+      "todo": true
+    },
+    {
+      "step": "04",
+      "time": "10:30 p. m.+",
+      "title": "A la pista",
+      "detail": "Música alta, baile sin prisa y cierre de cumpleaños en Guayaquil.",
+      "todo": true
+    }
+  ],
+  "quiz": {
+    "title": "¿Cuánto conoces a Bettsy?",
+    "subtitle": "Responde estas cinco preguntas rápidas. Tu puntaje se puede sumar al mensaje de confirmación por WhatsApp.",
+    "questions": [
+      {
+        "id": "nombre",
+        "prompt": "¿Cómo se escribe su nombre correctamente?",
+        "options": ["Betsy", "Bettsy", "Betzy", "Bethsy"],
+        "answer": 1,
+        "todo": false
+      },
+      {
+        "id": "fecha",
+        "prompt": "¿Qué día celebramos su cumpleaños?",
+        "options": [
+          "Viernes 4 de diciembre",
+          "Sábado 5 de diciembre",
+          "Domingo 6 de diciembre",
+          "Sábado 12 de diciembre"
+        ],
+        "answer": 1,
+        "todo": false
+      },
+      {
+        "id": "lugar",
+        "prompt": "¿Dónde es la fiesta?",
+        "options": ["Malecón 2000", "Las Peñas", "Santa Birra", "Cerro Santa Ana"],
+        "answer": 2,
+        "todo": false
+      },
+      {
+        "id": "escenario",
+        "prompt": "¿Cuál es su escenario favorito para una buena foto?",
+        "options": [
+          "Un café temprano en la mañana",
+          "Atardecer en la playa",
+          "Una sala de cine",
+          "Un centro comercial"
+        ],
+        "answer": 1,
+        "todo": true
+      },
+      {
+        "id": "color",
+        "prompt": "¿Qué color domina su clóset cuando sale de noche?",
+        "options": ["Blanco", "Amarillo", "Negro", "Verde oliva"],
+        "answer": 2,
+        "todo": true
+      }
+    ],
+    "results": [
+      {
+        "min": 0,
+        "max": 2,
+        "label": "Invitado en entrenamiento",
+        "message": "Te hace falta ponerte al día con Bettsy en persona. En Santa Birra tienes toda la noche para recuperar puntos."
+      },
+      {
+        "min": 3,
+        "max": 4,
+        "label": "Del círculo cercano",
+        "message": "La conoces muy bien y casi haces puntaje perfecto. Ya tienes lugar reservado cerca del brindis."
+      },
+      {
+        "min": 5,
+        "max": 5,
+        "label": "VIP oficial de Bettsy",
+        "message": "Cinco de cinco. Sabes hasta cómo se escribe su nombre sin dudar; nos vemos a las 8:00 p. m. en punto."
+      }
+    ]
+  },
+  "photos": [
+    {
+      "slug": "cumple-pasado",
+      "source": "IMG-20231205-WA0008.jpg",
+      "alt": "Bettsy sonriendo frente a un pastel de cumpleaños y una pizarra con el mensaje Feliz cumpleaños",
+      "caption": "Archivo · Un cumpleaños anterior con pastel y pizarra"
+    },
+    {
+      "slug": "malecon-columpio",
+      "source": "IMG_20230827_163347.jpg",
+      "alt": "Bettsy sentada en un columpio decorado con flores en el Malecón con la rueda moscovita de fondo",
+      "caption": "El Malecón · Tarde de sol frente a La Perla"
+    },
+    {
+      "slug": "las-penas-escalinata",
+      "source": "IMG_20230827_164245.jpg",
+      "alt": "Bettsy posando en la escalinata empedrada de Las Peñas en Guayaquil",
+      "caption": "Las Peñas · Subiendo los escalones del cerro"
+    },
+    {
+      "slug": "retrato-bokeh",
+      "source": "IMG_20240721_110515-POP_OUT.jpg",
+      "alt": "Retrato de Bettsy sonriendo con chaqueta azul y luces desenfocadas detrás",
+      "caption": "Retrato · Sonrisa en primer plano"
+    },
+    {
+      "slug": "silueta-baile",
+      "source": "WhatsApp Image 2026-12-01 at 4.40.06 PM.jpeg",
+      "alt": "Silueta de Bettsy en la playa con un brazo elevado frente al sol entre nubes",
+      "caption": "Frente al mar · Movimiento a contraluz"
+    },
+    {
+      "slug": "sofa-noche",
+      "source": "WhatsApp Image 2026-12-01 at 4.47.42 PM.jpeg",
+      "alt": "Bettsy vestida de negro sentada en un sofá claro de noche junto a un ventanal con vista a la ciudad",
+      "caption": "Noche en la ciudad · Pausa antes de salir"
+    },
+    {
+      "slug": "noche-baranda",
+      "source": "WhatsApp Image 2026-12-01 at 4.47.43 PM.jpeg",
+      "alt": "Bettsy con conjunto negro apoyada en una baranda metálica durante una salida nocturna",
+      "caption": "Edición nocturna · Clásico negro para la noche"
+    },
+    {
+      "slug": "zoo-gracias",
+      "source": "final_bettsy_les_agradece.jpeg",
+      "alt": "Bettsy asomando la cara con una gran sonrisa en un cartel ilustrado del zoológico El Pantanal",
+      "caption": "Bettsy les agradece por llegar hasta el final"
+    },
+    {
+      "slug": "silueta-sol",
+      "source": "posible portada principal.jpeg",
+      "alt": "Silueta de Bettsy sentada en la arena levantando las manos hacia el sol del atardecer sobre el mar",
+      "caption": "Portada propuesta · Atardecer frente al Pacífico"
+    },
+    {
+      "slug": "pose-negro",
+      "source": "quitar_fondo.jpeg",
+      "alt": "Bettsy posando de noche con blusa negra traslúcida y falda oscura",
+      "caption": "Protagonista · Look de noche en negro"
+    },
+    {
+      "slug": "mirador-espalda",
+      "source": "sentada_esplada.jpg",
+      "alt": "Bettsy sentada de espaldas sobre un muro de piedra contemplando la vista panorámica de Guayaquil",
+      "caption": "La ciudad desde arriba · Vista panorámica al caer la tarde"
+    },
+    {
+      "slug": "trabajando",
+      "source": "sentada_trabajando.jpeg",
+      "alt": "Bettsy concentrada trabajando frente a un monitor de escritorio junto a una impresora",
+      "caption": "La que no para · Detrás de escenas en jornada laboral"
+    }
+  ]
+}

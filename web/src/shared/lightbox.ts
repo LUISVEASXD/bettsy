@@ -1,0 +1,106 @@
+import type { ImageManifest, PhotoMeta } from './types';
+
+function enableClosedByFallback(dialog: HTMLDialogElement): void {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+
+  const isOutside = (e: PointerEvent) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (e) => {
+    pressedOutside = isOutside(e);
+  });
+  dialog.addEventListener('pointerup', (e) => {
+    if (pressedOutside && isOutside(e)) {
+      dialog.close();
+    }
+  });
+}
+
+export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): void {
+  const triggers = document.querySelectorAll<HTMLElement>('[data-lightbox-slug]');
+  if (triggers.length === 0) return;
+
+  const photoMap = new Map(photos.map((p) => [p.slug, p]));
+  const base = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'lightbox-dialog';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-labelledby', 'lightbox-caption');
+  dialog.innerHTML = `
+    <div class="lightbox-inner">
+      <form method="dialog" class="lightbox-bar">
+        <span class="lightbox-counter" data-lightbox-title>Fotografía</span>
+        <button type="submit" class="lightbox-close" aria-label="Cerrar fotografía" autofocus>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </form>
+      <figure class="lightbox-figure">
+        <div class="lightbox-media" data-lightbox-media></div>
+        <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
+      </figure>
+    </div>
+  `;
+  document.body.appendChild(dialog);
+  enableClosedByFallback(dialog);
+
+  const mediaHost = dialog.querySelector<HTMLElement>('[data-lightbox-media]')!;
+  const captionEl = dialog.querySelector<HTMLElement>('#lightbox-caption')!;
+  const titleEl = dialog.querySelector<HTMLElement>('[data-lightbox-title]')!;
+
+  dialog.addEventListener('close', () => {
+    dialog.returnValue = '';
+  });
+
+  const openPhoto = (slug: string) => {
+    const entry = manifest[slug];
+    const meta = photoMap.get(slug);
+    if (!entry || !meta) return;
+
+    const maxW = entry.widths[entry.widths.length - 1];
+    const webpSrcset = entry.widths.map((w) => `${base}img/${slug}-${w}.webp ${w}w`).join(', ');
+    const jpgSrc = `${base}img/${slug}-${maxW}.${entry.fallbackExt}`;
+
+    mediaHost.innerHTML = '';
+    const picture = document.createElement('picture');
+    const source = document.createElement('source');
+    source.type = 'image/webp';
+    source.srcset = webpSrcset;
+    source.sizes = '(max-width: 900px) 92vw, 75vw';
+
+    const img = document.createElement('img');
+    img.src = jpgSrc;
+    img.width = entry.width;
+    img.height = entry.height;
+    img.alt = meta.alt;
+    img.decoding = 'async';
+    img.className = 'lightbox-img';
+    if (entry.color && entry.color !== 'transparent') {
+      img.style.backgroundColor = entry.color;
+    }
+
+    picture.append(source, img);
+    mediaHost.appendChild(picture);
+
+    titleEl.textContent = meta.caption.split('·')[0].trim();
+    captionEl.textContent = meta.caption;
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+  };
+
+  triggers.forEach((el) => {
+    el.addEventListener('click', () => {
+      const slug = el.dataset.lightboxSlug;
+      if (slug) openPhoto(slug);
+    });
+  });
+}

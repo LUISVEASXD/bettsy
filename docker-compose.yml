@@ -1,0 +1,18 @@
+services:
+  bettsy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bettsy:latest
+    container_name: bettsy-web
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["/srv/bettsy-server", "-healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
