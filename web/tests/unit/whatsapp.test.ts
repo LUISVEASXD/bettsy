@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { buildWhatsAppMessage, buildWhatsAppUrl } from '../../src/shared/whatsapp';
 
 const TEMPLATE =
-  '¡Hola Bettsy! 🎉 Soy {nombre} y confirmo mi asistencia a tu cumple el sábado 5 de diciembre en Santa Birra.{acompanante}{quiz}';
+  '¡Hola Bettsy! 🎉 Soy {nombre} y confirmo mi asistencia a tu cumple este sábado 5 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}';
 
 describe('whatsapp link builder', () => {
-  it('builds encoded wa.me URL with name only', () => {
+  it('builds encoded wa.me URL with real phone number and name only', () => {
     const url = buildWhatsAppUrl('593900000000', TEMPLATE, {
       nombre: 'María José',
       acompanante: false,
@@ -28,8 +28,8 @@ describe('whatsapp link builder', () => {
     expect(msg).toContain('En el quiz saqué 5/5.');
   });
 
-  it('strips non-digit characters from phone number', () => {
-    const url = buildWhatsAppUrl('+593 90 000-0000', TEMPLATE, {
+  it('strips non-digit characters from +593 90 000 0000', () => {
+    const url = buildWhatsAppUrl('+593 90 000 0000', TEMPLATE, {
       nombre: 'Ana',
       acompanante: false,
     });

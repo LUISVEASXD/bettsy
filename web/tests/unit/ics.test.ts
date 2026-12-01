@@ -12,7 +12,6 @@ const EVENT: EventInfo = {
   endISO: '2026-12-06T02:00:00-05:00',
   dateLabel: 'Sábado 5 de diciembre',
   timeLabel: '8:00 p. m.',
-  dressCode: 'Elegante, con toques de negro o vino',
 };
 
 describe('ics calendar generator', () => {
@@ -28,6 +27,7 @@ describe('ics calendar generator', () => {
     expect(ics).toContain('DTSTART:20261206T010000Z\r\n');
     expect(ics).toContain('DTEND:20261206T070000Z\r\n');
     expect(ics).toContain('LOCATION:Santa Birra\\, Guayaquil\r\n');
+    expect(ics).not.toContain('Dress code');
     expect(ics).toContain('END:VCALENDAR\r\n');
   });
 

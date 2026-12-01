@@ -4,7 +4,7 @@
   "title": "Bettsy Birthday Magazine Event",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "edition", "event", "rsvp", "article", "timeline", "quiz", "photos"],
+  "required": ["name", "edition", "event", "rsvp", "article", "quiz", "photos"],
   "properties": {
     "name": { "type": "string", "minLength": 1 },
     "edition": { "type": "string", "minLength": 1 },
@@ -20,8 +20,7 @@
         "startISO",
         "endISO",
         "dateLabel",
-        "timeLabel",
-        "dressCode"
+        "timeLabel"
       ],
       "properties": {
         "venue": { "type": "string", "minLength": 1 },
@@ -32,8 +31,7 @@
         "startISO": { "type": "string", "minLength": 10 },
         "endISO": { "type": "string", "minLength": 10 },
         "dateLabel": { "type": "string", "minLength": 1 },
-        "timeLabel": { "type": "string", "minLength": 1 },
-        "dressCode": { "type": "string", "minLength": 1 }
+        "timeLabel": { "type": "string", "minLength": 1 }
       }
     },
     "rsvp": {
@@ -49,34 +47,17 @@
     "article": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["headline", "dek", "byline", "readTime", "paragraphs", "pullQuote"],
+      "required": ["headline", "dek", "byline", "paragraphs", "pullQuote"],
       "properties": {
         "headline": { "type": "string", "minLength": 1 },
         "dek": { "type": "string", "minLength": 1 },
         "byline": { "type": "string", "minLength": 1 },
-        "readTime": { "type": "string", "minLength": 1 },
         "paragraphs": {
           "type": "array",
-          "minItems": 3,
-          "items": { "type": "string", "minLength": 20 }
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 15 }
         },
         "pullQuote": { "type": "string", "minLength": 5 }
-      }
-    },
-    "timeline": {
-      "type": "array",
-      "minItems": 2,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["step", "time", "title", "detail"],
-        "properties": {
-          "step": { "type": "string", "minLength": 1 },
-          "time": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1 },
-          "detail": { "type": "string", "minLength": 1 },
-          "todo": { "type": "boolean" }
-        }
       }
     },
     "quiz": {
@@ -101,8 +82,7 @@
                 "minItems": 2,
                 "items": { "type": "string", "minLength": 1 }
               },
-              "answer": { "type": "integer", "minimum": 0 },
-              "todo": { "type": "boolean" }
+              "answer": { "type": "integer", "minimum": 0 }
             }
           }
         },
@@ -134,7 +114,8 @@
           "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
           "source": { "type": "string", "minLength": 1 },
           "alt": { "type": "string", "minLength": 5 },
-          "caption": { "type": "string", "minLength": 1 }
+          "caption": { "type": "string", "minLength": 1 },
+          "cropBottom": { "type": "integer", "minimum": 0 }
         }
       }
     }

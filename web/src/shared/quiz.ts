@@ -33,6 +33,8 @@ function escapeHtml(str: string): string {
     .replaceAll("'", '&#39;');
 }
 
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
 export function mountQuiz(
   root: HTMLElement | null,
   quiz: QuizData,
@@ -40,118 +42,220 @@ export function mountQuiz(
 ): void {
   if (!root) return;
 
-  const renderForm = () => {
-    const questionsHtml = quiz.questions
-      .map((q, qIdx) => {
-        const optionsHtml = q.options
-          .map(
-            (opt, oIdx) => `
-            <label class="quiz-option" data-option-idx="${oIdx}">
-              <input type="radio" name="q-${escapeHtml(q.id)}" value="${oIdx}" required>
-              <span class="quiz-option-text">${escapeHtml(opt)}</span>
-            </label>
-          `,
-          )
-          .join('');
+  const total = quiz.questions.length;
+  const answers: Record<string, number> = {};
+  let currentIdx = 0;
+  let showSummary = false;
+  let autoTimer: number | null = null;
+  const progressId = `quiz-progress-${Math.random().toString(36).slice(2, 8)}`;
+
+  const clearTimer = () => {
+    if (autoTimer !== null) {
+      window.clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+  };
+
+  const render = () => {
+    clearTimer();
+    const answeredCount = Object.keys(answers).length;
+
+    if (showSummary) {
+      const result = scoreQuiz(answers, quiz);
+      onScored?.(result);
+
+      const recapDots = result.details
+        .map(
+          (d, i) => `
+          <span class="quiz-recap-pill ${d.isCorrect ? 'is-hit' : 'is-miss'}">
+            <span>${i + 1}</span>
+            ${
+              d.isCorrect
+                ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'
+                : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+            }
+          </span>
+        `,
+        )
+        .join('');
+
+      root.innerHTML = `
+        <div class="quiz-deck quiz-summary-card" aria-live="polite">
+          <div class="quiz-summary-badge">
+            <span class="quiz-summary-kicker">Resultado final</span>
+            <div class="quiz-summary-score" data-quiz-score>${result.correct}/${result.total}</div>
+            <strong class="quiz-summary-tier">${escapeHtml(result.tier.label)}</strong>
+          </div>
+          <div class="quiz-summary-body">
+            <div class="quiz-recap-row" aria-label="Resumen de respuestas">${recapDots}</div>
+            <p class="quiz-summary-msg">${escapeHtml(result.tier.message)}</p>
+            <p class="quiz-summary-sync">Tu puntaje ya quedó agregado al mensaje de WhatsApp.</p>
+            <div class="quiz-summary-actions">
+              <a class="quiz-cta-primary" href="#confirmar">Confirmar en WhatsApp</a>
+              <button type="button" class="quiz-cta-ghost" data-quiz-reset>Jugar otra vez</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      root.querySelector<HTMLButtonElement>('[data-quiz-reset]')?.addEventListener('click', () => {
+        for (const key of Object.keys(answers)) {
+          delete answers[key];
+        }
+        currentIdx = 0;
+        showSummary = false;
+        render();
+      });
+      return;
+    }
+
+    const q = quiz.questions[currentIdx];
+    const selectedForCurrent = answers[q.id];
+    const hasAnsweredCurrent = typeof selectedForCurrent === 'number';
+
+    const stepPills = quiz.questions
+      .map((item, idx) => {
+        const done = typeof answers[item.id] === 'number';
+        const isCurrent = idx === currentIdx;
+        const hit = done && answers[item.id] === item.answer;
+        const stateCls = isCurrent
+          ? 'is-active'
+          : done
+            ? hit
+              ? 'is-done-hit'
+              : 'is-done-miss'
+            : '';
+        return `<button type="button" class="quiz-step-dot ${stateCls}" data-step-goto="${idx}" aria-label="Ir a la pregunta ${idx + 1}" ${isCurrent ? 'aria-current="step"' : ''}>${idx + 1}</button>`;
+      })
+      .join('');
+
+    const choicesHtml = q.options
+      .map((opt, oIdx) => {
+        let stateClass = '';
+        let iconHtml = '';
+        if (hasAnsweredCurrent) {
+          if (oIdx === q.answer) {
+            stateClass = 'is-correct';
+            iconHtml =
+              '<svg class="quiz-choice-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+          } else if (oIdx === selectedForCurrent) {
+            stateClass = 'is-wrong';
+            iconHtml =
+              '<svg class="quiz-choice-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+          } else {
+            stateClass = 'is-dimmed';
+          }
+        }
 
         return `
-          <fieldset class="quiz-question" data-question-id="${escapeHtml(q.id)}">
-            <legend class="quiz-legend">
-              <span class="quiz-q-index">${qIdx + 1}/${quiz.questions.length}</span>
-              <span>${escapeHtml(q.prompt)}</span>
-            </legend>
-            <div class="quiz-options">${optionsHtml}</div>
-          </fieldset>
+          <button
+            type="button"
+            class="quiz-choice ${stateClass}"
+            data-quiz-choice="${oIdx}"
+            data-question-id="${escapeHtml(q.id)}"
+            aria-pressed="${selectedForCurrent === oIdx ? 'true' : 'false'}"
+          >
+            <span class="quiz-choice-key">${LETTERS[oIdx] ?? oIdx + 1}</span>
+            <span class="quiz-choice-label">${escapeHtml(opt)}</span>
+            ${iconHtml}
+          </button>
         `;
       })
       .join('');
 
+    const progressVal = Math.max(1, answeredCount + (hasAnsweredCurrent ? 0 : 1));
+
     root.innerHTML = `
-      <form class="quiz-form" data-quiz-form novalidate>
-        <div class="quiz-grid">${questionsHtml}</div>
-        <div class="quiz-actions">
-          <button type="submit" class="quiz-submit">Ver mi puntaje</button>
-          <button type="button" class="quiz-reset" hidden>Volver a intentar</button>
+      <div class="quiz-deck" data-quiz-deck data-active-question="${escapeHtml(q.id)}">
+        <div class="quiz-deck-top">
+          <div class="quiz-progress-meta">
+            <label for="${progressId}" class="quiz-step-counter">Pregunta ${currentIdx + 1} de ${total}</label>
+            <div class="quiz-step-dots" role="group" aria-label="Pasos del quiz">${stepPills}</div>
+          </div>
+          <progress id="${progressId}" class="quiz-progress" value="${Math.min(total, progressVal)}" max="${total}"></progress>
         </div>
-        <p class="quiz-error" role="alert" hidden></p>
-        <div class="quiz-result" aria-live="polite" hidden></div>
-      </form>
+
+        <div class="quiz-stage" aria-live="polite">
+          <h3 class="quiz-prompt">${escapeHtml(q.prompt)}</h3>
+          <div class="quiz-choices-grid">
+            ${choicesHtml}
+          </div>
+        </div>
+
+        <div class="quiz-deck-footer">
+          <button type="button" class="quiz-nav-btn" data-quiz-prev ${currentIdx === 0 ? 'disabled' : ''}>
+            Anterior
+          </button>
+          <span class="quiz-footer-status">
+            ${answeredCount}/${total} respondidas
+          </span>
+          <button
+            type="button"
+            class="quiz-nav-btn quiz-nav-next"
+            data-quiz-next
+            ${!hasAnsweredCurrent ? 'disabled' : ''}
+          >
+            ${currentIdx === total - 1 ? 'Ver puntaje' : 'Siguiente'}
+          </button>
+        </div>
+      </div>
     `;
 
-    const form = root.querySelector<HTMLFormElement>('[data-quiz-form]')!;
-    const submitBtn = form.querySelector<HTMLButtonElement>('.quiz-submit')!;
-    const resetBtn = form.querySelector<HTMLButtonElement>('.quiz-reset')!;
-    const errorEl = form.querySelector<HTMLElement>('.quiz-error')!;
-    const resultEl = form.querySelector<HTMLElement>('.quiz-result')!;
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      errorEl.hidden = true;
-
-      const answers: Record<string, number> = {};
-      const missing: string[] = [];
-
-      for (const q of quiz.questions) {
-        const checked = form.querySelector<HTMLInputElement>(
-          `input[name="q-${CSS.escape(q.id)}"]:checked`,
-        );
-        if (!checked) {
-          missing.push(q.id);
-        } else {
-          answers[q.id] = Number(checked.value);
-        }
-      }
-
-      if (missing.length > 0) {
-        errorEl.textContent = `Falta responder ${missing.length === 1 ? '1 pregunta' : `${missing.length} preguntas`} para calcular tu puntaje.`;
-        errorEl.hidden = false;
-        const firstMissing = form.querySelector<HTMLInputElement>(
-          `input[name="q-${CSS.escape(missing[0])}"]`,
-        );
-        firstMissing?.focus();
-        return;
-      }
-
-      const result = scoreQuiz(answers, quiz);
-
-      for (const detail of result.details) {
-        const fieldset = form.querySelector<HTMLElement>(
-          `[data-question-id="${CSS.escape(detail.id)}"]`,
-        );
-        if (!fieldset) continue;
-        fieldset.querySelectorAll<HTMLElement>('.quiz-option').forEach((label) => {
-          const idx = Number(label.dataset.optionIdx);
-          label.classList.remove('is-correct', 'is-wrong');
-          if (idx === detail.expected) {
-            label.classList.add('is-correct');
-          } else if (idx === detail.selected && !detail.isCorrect) {
-            label.classList.add('is-wrong');
-          }
-        });
-        fieldset.querySelectorAll<HTMLInputElement>('input').forEach((inp) => {
-          inp.disabled = true;
-        });
-      }
-
-      resultEl.innerHTML = `
-        <div class="quiz-score-line">
-          <span class="quiz-score-num" data-quiz-score>${result.correct}/${result.total}</span>
-          <strong class="quiz-score-label">${escapeHtml(result.tier.label)}</strong>
-        </div>
-        <p class="quiz-score-msg">${escapeHtml(result.tier.message)}</p>
-        <p class="quiz-score-hint">Tu puntaje se incluyó automáticamente en el mensaje de WhatsApp abajo.</p>
-      `;
-      resultEl.hidden = false;
-      submitBtn.hidden = true;
-      resetBtn.hidden = false;
-
-      onScored?.(result);
+    root.querySelectorAll<HTMLButtonElement>('[data-step-goto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentIdx = Number(btn.dataset.stepGoto);
+        render();
+      });
     });
 
-    resetBtn.addEventListener('click', () => {
-      renderForm();
+    root.querySelector<HTMLButtonElement>('[data-quiz-prev]')?.addEventListener('click', () => {
+      if (currentIdx > 0) {
+        currentIdx -= 1;
+        render();
+      }
+    });
+
+    const goNext = () => {
+      if (Object.keys(answers).length === total && currentIdx === total - 1) {
+        showSummary = true;
+        render();
+      } else if (currentIdx < total - 1) {
+        currentIdx += 1;
+        render();
+      } else {
+        const nextUnanswered = quiz.questions.findIndex((item) => answers[item.id] === undefined);
+        if (nextUnanswered !== -1) {
+          currentIdx = nextUnanswered;
+          render();
+        } else {
+          showSummary = true;
+          render();
+        }
+      }
+    };
+
+    root.querySelector<HTMLButtonElement>('[data-quiz-next]')?.addEventListener('click', goNext);
+
+    root.querySelectorAll<HTMLButtonElement>('[data-quiz-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = Number(btn.dataset.quizChoice);
+        answers[q.id] = chosen;
+        render();
+
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const delay = reduced ? 120 : 420;
+        autoTimer = window.setTimeout(() => {
+          if (Object.keys(answers).length === total) {
+            showSummary = true;
+            render();
+          } else if (currentIdx < total - 1) {
+            currentIdx += 1;
+            render();
+          }
+        }, delay);
+      });
     });
   };
 
-  renderForm();
+  render();
 }

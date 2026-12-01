@@ -1,10 +1,11 @@
 # Bettsy · Edición Especial de Cumpleaños
 
-Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 5 de diciembre de 2026, 8:00 p. m.** en **Santa Birra, Guayaquil**). Incluye dos propuestas visuales listas para comparar y compartir:
+Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 5 de diciembre de 2026, 8:00 p. m.** en **Santa Birra, Guayaquil**). Incluye tres ediciones completas comparables desde el selector inicial:
 
-- **Selector (`/`)**: portada comparativa entre ambas ediciones.
-- **V1 Noir (`/v1/`)**: estética editorial negro y marfil con tríptico de portada (usando la foto del atardecer que ella propuso), collage fotográfico y grilla de cuatro mundos.
-- **V2 Bordeaux (`/v2/`)**: póster editorial burdeos y tonos nude con recorte transparente superpuesto al titular gigante `BETTSY`, capítulos fotográficos, plan de la noche y cierre con retrato monocromático.
+- **Selector (`/`)**: portada comparativa entre las tres ediciones.
+- **V1 Noir (`/v1/`)**: estética editorial negro y marfil con tríptico en Salinas e invitación con foto sentada en el sofá.
+- **V2 Bordeaux (`/v2/`)**: póster editorial burdeos y tonos nude con recorte transparente superpuesto al titular gigante `BETTSY`, datos directos y quiz interactivo.
+- **V3 Revista (`/v3/`)**: edición revista en papel marfil con pase nocturno de invitación, galería limpia de `imgUSAR` y quiz interactivo paso a paso.
 
 ## Arquitectura multilenguaje
 

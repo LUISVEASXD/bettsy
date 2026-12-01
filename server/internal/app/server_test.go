@@ -20,6 +20,7 @@ func setupTestHandler(t *testing.T) http.Handler {
 		"index.html":        "<!doctype html><html><body>Selector</body></html>",
 		"v1/index.html":     "<!doctype html><html><body>V1 Noir</body></html>",
 		"v2/index.html":     "<!doctype html><html><body>V2 Bordeaux</body></html>",
+		"v3/index.html":     "<!doctype html><html><body>V3 Revista</body></html>",
 		"assets/app-123.js": "console.log('bettsy');",
 		"img/test-640.webp": "RIFFFAKEWEBP",
 	}
@@ -168,7 +169,7 @@ func TestGzipCompression(t *testing.T) {
 func TestVersionRedirectsAndNotFound(t *testing.T) {
 	h := setupTestHandler(t)
 
-	for _, p := range []string{"/v1", "/v2"} {
+	for _, p := range []string{"/v1", "/v2", "/v3"} {
 		req := httptest.NewRequest(http.MethodGet, p, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)

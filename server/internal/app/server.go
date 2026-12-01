@@ -74,6 +74,9 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("/v2", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v2/", http.StatusMovedPermanently)
 	})
+	mux.HandleFunc("/v3", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/v3/", http.StatusMovedPermanently)
+	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		cleanPath := path.Clean("/" + r.URL.Path)

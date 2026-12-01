@@ -15,31 +15,29 @@
         <p class="sel-meta">{{edition}} · {{event.venue}}, {{event.city}}</p>
         <h1 class="sel-title">{{name}}</h1>
         <p class="sel-subtitle">
-          Dos ediciones digitales pensadas como revista para la invitación del {{event.dateLabel}} a las {{event.timeLabel}} Elige una portada para recorrer el artículo, el quiz y la confirmación por WhatsApp.
+          {{event.dateLabel}} · {{event.timeLabel}} · {{event.venue}}
         </p>
       </header>
 
       <section class="sel-grid" aria-label="Versiones disponibles">
         <a class="sel-card sel-card-v1" href="{{base}}v1/">
           <div class="sel-cover sel-cover-v1">
-            {{photo slug="silueta-sol" sizes="(max-width: 768px) 92vw, 44vw" class="sel-cover-img" eager}}
+            {{photo slug="silueta-sol" sizes="(max-width: 820px) 92vw, 31vw" class="sel-cover-img" eager}}
             <div class="sel-cover-scrim" aria-hidden="true"></div>
             <div class="sel-cover-overlay">
               <span class="sel-v1-script">Nueva</span>
               <span class="sel-v1-title">{{name}}</span>
-              <span class="sel-v1-tag">{{event.dateLabel}}</span>
+              <span class="sel-v1-tag">Salinas · {{event.venue}}</span>
             </div>
           </div>
           <div class="sel-card-body">
             <div class="sel-card-top">
-              <h2>Edición V1 · Noir</h2>
-              <span class="sel-badge">Tríptico editorial</span>
+              <h2>V1 · Noir</h2>
+              <span class="sel-badge">Tríptico</span>
             </div>
-            <p>
-              Inspirada en revista de moda en negro y marfil. Abre con la portada del atardecer en la playa propuesta por Bettsy, collage fotográfico y grilla de cuatro mundos.
-            </p>
+            <p>Negro y marfil con portada en Salinas e invitación con retrato en el sofá.</p>
             <span class="sel-cta">
-              <span>Abrir edición Noir</span>
+              <span>Abrir V1</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
@@ -51,19 +49,41 @@
           <div class="sel-cover sel-cover-v2">
             <span class="sel-v2-bg-word" aria-hidden="true">{{name}}</span>
             <div class="sel-v2-cutout-wrap">
-              {{photo slug="pose-negro-cutout" sizes="(max-width: 768px) 78vw, 340px" class="sel-v2-cutout-img" eager}}
+              {{photo slug="pose-negro-cutout" sizes="(max-width: 820px) 78vw, 280px" class="sel-v2-cutout-img" eager}}
             </div>
           </div>
           <div class="sel-card-body">
             <div class="sel-card-top">
-              <h2>Edición V2 · Bordeaux</h2>
-              <span class="sel-badge sel-badge-rec">Recomendada</span>
+              <h2>V2 · Bordeaux</h2>
+              <span class="sel-badge sel-badge-rec">Póster</span>
             </div>
-            <p>
-              Póster editorial en burdeos profundo y tonos nude con recorte en primer plano delante del titular gigante, capítulos de Guayaquil y plan paso a paso de la noche.
-            </p>
+            <p>Burdeos y tonos nude con recorte en primer plano, datos directos y nuevo quiz.</p>
             <span class="sel-cta">
-              <span>Abrir edición Bordeaux</span>
+              <span>Abrir V2</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </div>
+        </a>
+
+        <a class="sel-card sel-card-v3" href="{{base}}v3/">
+          <div class="sel-cover sel-cover-v3">
+            <div class="sel-v3-paper">
+              <span class="sel-v3-head">{{name}}</span>
+              <div class="sel-v3-photo">
+                {{photo slug="sofa-noche" sizes="(max-width: 820px) 78vw, 280px" class="sel-v3-img" eager}}
+              </div>
+            </div>
+          </div>
+          <div class="sel-card-body">
+            <div class="sel-card-top">
+              <h2>V3 · Revista</h2>
+              <span class="sel-badge sel-badge-new">Nueva</span>
+            </div>
+            <p>Edición revista en papel marfil con pase nocturno de invitación y quiz interactivo.</p>
+            <span class="sel-cta">
+              <span>Abrir V3</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>

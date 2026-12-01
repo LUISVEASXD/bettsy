@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-const PAGES = ['/', '/v1/', '/v2/'];
+const PAGES = ['/', '/v1/', '/v2/', '/v3/'];
 
 for (const route of PAGES) {
-  test(`page ${route} loads without console errors or broken images`, async ({ page }) => {
+  test(`page ${route} loads without console errors, broken images, or removed sections`, async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -15,7 +17,6 @@ for (const route of PAGES) {
       errors.push(err.message);
     });
 
-    // Block external Google Maps embeds during automated verification so third-party console noise cannot flake tests
     await page.route('https://www.google.com/maps**', (routeReq) =>
       routeReq.fulfill({
         status: 200,
@@ -53,6 +54,13 @@ for (const route of PAGES) {
 
     expect(brokenImages).toEqual([]);
     expect(errors).toEqual([]);
+
+    // Ensure removed terms/sections do not appear
+    const bodyText = await page.locator('body').innerText();
+    expect(bodyText.toLowerCase()).not.toContain('dress code');
+    expect(bodyText.toLowerCase()).not.toContain('piscina');
+    expect(bodyText).not.toContain('Capítulos');
+    expect(bodyText).not.toContain('Su mundo');
   });
 
   test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
@@ -71,8 +79,8 @@ for (const route of PAGES) {
   });
 }
 
-for (const edition of ['/v1/', '/v2/']) {
-  test(`interactive flows (quiz, WhatsApp RSVP, .ics download, lightbox) on ${edition}`, async ({
+for (const edition of ['/v1/', '/v2/', '/v3/']) {
+  test(`interactive flows (step quiz, real WhatsApp RSVP, .ics, lightbox) on ${edition}`, async ({
     page,
   }) => {
     await page.route('https://www.google.com/maps**', (routeReq) =>
@@ -81,17 +89,26 @@ for (const edition of ['/v1/', '/v2/']) {
 
     await page.goto(edition, { waitUntil: 'networkidle' });
 
-    // 1) Quiz: answer all 5 questions correctly
-    await page.locator('input[name="q-nombre"][value="1"]').check();
-    await page.locator('input[name="q-fecha"][value="1"]').check();
-    await page.locator('input[name="q-lugar"][value="2"]').check();
-    await page.locator('input[name="q-escenario"][value="1"]').check();
-    await page.locator('input[name="q-color"][value="2"]').check();
-    await page.locator('.quiz-submit').click();
+    // 1) Interactive Quiz Deck: answer all 5 questions (nombre:1, playa:1 Salinas, fecha:1, lugar:2, color:2)
+    const rightChoices = [
+      { id: 'nombre', idx: 1 },
+      { id: 'playa', idx: 1 },
+      { id: 'fecha', idx: 1 },
+      { id: 'lugar', idx: 2 },
+      { id: 'color', idx: 2 },
+    ];
 
-    await expect(page.locator('[data-quiz-score]')).toHaveText('5/5');
+    for (let i = 0; i < rightChoices.length; i++) {
+      const step = rightChoices[i];
+      await expect(page.locator(`[data-active-question="${step.id}"]`)).toBeVisible();
+      await page
+        .locator(`[data-question-id="${step.id}"][data-quiz-choice="${step.idx}"]`)
+        .click();
+    }
 
-    // 2) RSVP WhatsApp link includes name, companion, and quiz score
+    await expect(page.locator('[data-quiz-score]')).toHaveText('5/5', { timeout: 5000 });
+
+    // 2) RSVP WhatsApp link uses real number 593900000000 + name + companion + 5/5 score
     await page.locator('[data-rsvp-name]').fill('Camila Torres');
     await page.locator('[data-rsvp-companion][value="si"]').check();
 

@@ -1,4 +1,4 @@
-"""Optimize source photos into responsive WebP/JPEG variants without EXIF metadata."""
+"""Optimize curated photos in img/imgUSAR into responsive WebP/JPEG variants without EXIF."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT_PATH = ROOT / "content" / "event.json"
-IMG_SRC_DIR = ROOT / "img"
+IMG_SRC_DIR = ROOT / "img" / "imgUSAR"
 OUT_IMG_DIR = ROOT / "web" / "public" / "img"
 MANIFEST_PATH = ROOT / "web" / "src" / "generated" / "images.json"
 
@@ -45,10 +45,12 @@ def dominant_hex(img: Image.Image) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def strip_and_convert_rgb(img: Image.Image) -> Image.Image:
-    """Apply EXIF orientation and return a fresh RGB image stripped of EXIF/ICC/GPS metadata."""
+def strip_and_convert_rgb(img: Image.Image, crop_bottom: int = 0) -> Image.Image:
+    """Apply EXIF orientation, optional bottom crop, and strip all metadata."""
     transposed = ImageOps.exif_transpose(img)
     rgb = transposed.convert("RGB")
+    if crop_bottom > 0 and crop_bottom < rgb.height:
+        rgb = rgb.crop((0, 0, rgb.width, rgb.height - crop_bottom))
     clean = Image.new("RGB", rgb.size)
     clean.paste(rgb)
     return clean
@@ -105,23 +107,24 @@ def process_all() -> dict[str, Any]:
     if "pose-negro-cutout" in existing:
         manifest["pose-negro-cutout"] = existing["pose-negro-cutout"]
 
+    # Remove all non-cutout generated files first so discarded photos are completely purged
+    for old_file in OUT_IMG_DIR.iterdir():
+        if old_file.is_file() and "-cutout-" not in old_file.name:
+            old_file.unlink()
+
     for photo in event_data["photos"]:
         slug: str = photo["slug"]
         src_path = IMG_SRC_DIR / photo["source"]
         if not src_path.exists():
-            raise FileNotFoundError(f"Missing source photo: {src_path}")
+            raise FileNotFoundError(f"Missing source photo in imgUSAR: {src_path}")
 
+        crop_bottom = int(photo.get("cropBottom", 0))
         with Image.open(src_path) as raw:
-            clean = strip_and_convert_rgb(raw)
+            clean = strip_and_convert_rgb(raw, crop_bottom=crop_bottom)
 
         orig_w, orig_h = clean.size
         widths = compute_widths(orig_w, orig_h)
         color = dominant_hex(clean)
-
-        for stale in OUT_IMG_DIR.glob(f"{slug}-*.*"):
-            if "-cutout-" in stale.name:
-                continue
-            stale.unlink()
 
         max_w = widths[-1]
         max_h = round(orig_h * (max_w / orig_w))

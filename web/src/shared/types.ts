@@ -8,7 +8,6 @@ export interface EventInfo {
   endISO: string;
   dateLabel: string;
   timeLabel: string;
-  dressCode: string;
 }
 
 export interface RsvpInfo {
@@ -21,17 +20,8 @@ export interface ArticleInfo {
   headline: string;
   dek: string;
   byline: string;
-  readTime: string;
   paragraphs: string[];
   pullQuote: string;
-}
-
-export interface TimelineItem {
-  step: string;
-  time: string;
-  title: string;
-  detail: string;
-  todo?: boolean;
 }
 
 export interface QuizQuestion {
@@ -39,7 +29,6 @@ export interface QuizQuestion {
   prompt: string;
   options: string[];
   answer: number;
-  todo?: boolean;
 }
 
 export interface QuizResultTier {
@@ -61,6 +50,7 @@ export interface PhotoMeta {
   source: string;
   alt: string;
   caption: string;
+  cropBottom?: number;
 }
 
 export interface EventContent {
@@ -69,7 +59,6 @@ export interface EventContent {
   event: EventInfo;
   rsvp: RsvpInfo;
   article: ArticleInfo;
-  timeline: TimelineItem[];
   quiz: QuizData;
   photos: PhotoMeta[];
 }

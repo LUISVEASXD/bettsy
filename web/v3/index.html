@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es-EC">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{name}} · Edición Revista — {{event.dateLabel}} en {{event.venue}}</title>
+    <meta name="description" content="{{article.dek}}" />
+    <meta name="theme-color" content="#f6f1eb" />
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <div class="reading-progress" aria-hidden="true"></div>
+
+    <header class="mag-header">
+      <div class="mag-dateline">
+        <span class="mag-date-left">{{event.city}} · {{event.dateLabel}}</span>
+        <span class="mag-date-center">{{edition}}</span>
+        <div class="mag-date-right">
+          <a href="{{base}}v1/">V1 Noir</a>
+          <span aria-hidden="true">·</span>
+          <a href="{{base}}v2/">V2 Bordeaux</a>
+          <span aria-hidden="true">·</span>
+          <a href="{{base}}">Ediciones</a>
+        </div>
+      </div>
+
+      <div class="mag-masthead">
+        <a class="mag-logo" href="{{base}}">{{name}}</a>
+      </div>
+
+      <nav class="mag-nav" aria-label="Secciones de la revista">
+        <a href="#portada">Nota</a>
+        <a href="#invitacion">Invitación</a>
+        <a href="#galeria">Fotos</a>
+        <a href="#quiz">Quiz</a>
+        <a href="#confirmar">Confirmar</a>
+      </nav>
+    </header>
+
+    <main id="contenido">
+      <!-- Editorial Magazine Cover Spread -->
+      <section class="mag-hero hero-stage" id="portada">
+        <div class="mag-hero-copy" data-hero-enter="1">
+          <p class="mag-byline">{{event.venue}} · {{event.timeLabel}}</p>
+          <h1 class="mag-headline">{{article.headline}}</h1>
+          <p class="mag-lead">{{article.paragraphs.0}}</p>
+          <p class="mag-lead">{{article.paragraphs.1}}</p>
+
+          <div class="mag-hero-actions" data-hero-enter="2">
+            <a class="mag-btn mag-btn-solid" href="#confirmar">Confirmar asistencia</a>
+            <a class="mag-btn mag-btn-outline" href="#invitacion">Ver ubicación</a>
+          </div>
+
+          <p class="mag-signature" aria-hidden="true">{{name}}</p>
+        </div>
+
+        <figure class="mag-cover-figure" data-hero-enter="3">
+          <button
+            type="button"
+            class="photo-trigger mag-cover-frame"
+            data-lightbox-slug="silueta-sol"
+            aria-label="Ampliar portada en Salinas"
+          >
+            {{photo slug="silueta-sol" sizes="(max-width: 820px) 92vw, 46vw" class="mag-cover-img" eager}}
+          </button>
+          <figcaption class="mag-caption">Salinas · Atardecer frente al mar</figcaption>
+        </figure>
+      </section>
+
+      <!-- Dark VIP Invitation Pass featuring sofa-noche (la que está sentada) + ONLY essential data -->
+      <section class="mag-pass-wrap" id="invitacion" aria-label="Invitación">
+        <div class="mag-pass">
+          <button
+            type="button"
+            class="photo-trigger mag-pass-photo gallery-reveal"
+            data-lightbox-slug="sofa-noche"
+            aria-label="Ampliar foto de invitación"
+          >
+            {{photo slug="sofa-noche" sizes="(max-width: 820px) 92vw, 400px" class="mag-pass-img"}}
+          </button>
+
+          <div class="mag-pass-details">
+            <h2 class="mag-pass-title">La invitación</h2>
+
+            <dl class="mag-pass-facts">
+              <div>
+                <dt>Lugar</dt>
+                <dd>{{event.venue}}, {{event.city}}</dd>
+              </div>
+              <div>
+                <dt>Fecha</dt>
+                <dd>{{event.dateLabel}}</dd>
+              </div>
+              <div>
+                <dt>Hora</dt>
+                <dd>{{event.timeLabel}}</dd>
+              </div>
+            </dl>
+
+            <div class="mag-pass-countdown">
+              <span class="mag-pass-sub">Cuenta regresiva</span>
+              <div data-countdown></div>
+            </div>
+
+            <iframe
+              class="map-frame mag-map"
+              title="Ubicación de Santa Birra en Guayaquil"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              src="https://www.google.com/maps?q={{event.lat}},{{event.lng}}&z=17&output=embed"
+            ></iframe>
+
+            <div class="mag-pass-actions">
+              <a
+                class="mag-btn mag-btn-nude"
+                href="{{event.mapsUrl}}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Abrir en Google Maps
+              </a>
+              <button type="button" class="mag-btn mag-btn-pass-ghost" data-download-ics>
+                Guardar .ics
+              </button>
+              <a
+                class="mag-btn mag-btn-pass-ghost"
+                data-gcal-link
+                href="https://calendar.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Google Calendar
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Editorial Asymmetric Photo Spread (remaining 4 imgUSAR photos) -->
+      <section class="mag-section" id="galeria">
+        <div class="mag-section-head">
+          <h2 class="mag-section-title">En fotos</h2>
+          <p class="mag-section-sub">Toca cualquier retrato para abrirlo en grande.</p>
+        </div>
+
+        <div class="mag-spread-grid">
+          <figure class="mag-spread-item mag-spread-tall gallery-reveal">
+            <button type="button" class="photo-trigger mag-spread-frame" data-lightbox-slug="pose-negro">
+              {{photo slug="pose-negro" sizes="(max-width: 768px) 48vw, 25vw" class="mag-spread-img"}}
+            </button>
+            <figcaption>Look de noche</figcaption>
+          </figure>
+
+          <figure class="mag-spread-item mag-spread-tall gallery-reveal">
+            <button type="button" class="photo-trigger mag-spread-frame" data-lightbox-slug="silueta-baile">
+              {{photo slug="silueta-baile" sizes="(max-width: 768px) 48vw, 25vw" class="mag-spread-img"}}
+            </button>
+            <figcaption>Salinas · Contraluz</figcaption>
+          </figure>
+
+          <figure class="mag-spread-item mag-spread-tall gallery-reveal">
+            <button type="button" class="photo-trigger mag-spread-frame" data-lightbox-slug="selfie-lentes">
+              {{photo slug="selfie-lentes" sizes="(max-width: 768px) 48vw, 25vw" class="mag-spread-img"}}
+            </button>
+            <figcaption>Luces de ciudad</figcaption>
+          </figure>
+
+          <figure class="mag-spread-item mag-spread-tall gallery-reveal">
+            <button type="button" class="photo-trigger mag-spread-frame" data-lightbox-slug="escalera-sonrisa">
+              {{photo slug="escalera-sonrisa" sizes="(max-width: 768px) 48vw, 25vw" class="mag-spread-img"}}
+            </button>
+            <figcaption>Entre risas</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Interactive Quiz -->
+      <section class="mag-section mag-quiz-section" id="quiz">
+        <div class="mag-section-head mag-section-head-center">
+          <h2 class="mag-section-title">{{quiz.title}}</h2>
+          <p class="mag-section-sub">{{quiz.subtitle}}</p>
+        </div>
+        <div data-quiz-root></div>
+      </section>
+
+      <!-- WhatsApp Confirmation -->
+      <section class="mag-section" id="confirmar">
+        <div class="mag-rsvp-box" data-rsvp-root>
+          <div class="mag-rsvp-head">
+            <h2 class="mag-section-title">Confirma por WhatsApp</h2>
+            <p class="mag-rsvp-meta">
+              {{event.venue}} · {{event.dateLabel}} · {{event.timeLabel}}
+            </p>
+          </div>
+
+          <form class="rsvp-form" data-rsvp-form novalidate>
+            <div class="rsvp-field">
+              <label for="v3-rsvp-name">Tu nombre</label>
+              <input
+                id="v3-rsvp-name"
+                class="rsvp-input"
+                type="text"
+                name="nombre"
+                autocomplete="name"
+                maxlength="80"
+                placeholder="Ej. Valeria Castro"
+                required
+                data-rsvp-name
+              />
+            </div>
+
+            <fieldset class="rsvp-companion">
+              <legend>¿Vas con acompañante?</legend>
+              <div class="rsvp-radio-row">
+                <label class="rsvp-radio">
+                  <input type="radio" name="acompanante" value="no" checked data-rsvp-companion />
+                  <span>Voy por mi cuenta</span>
+                </label>
+                <label class="rsvp-radio">
+                  <input type="radio" name="acompanante" value="si" data-rsvp-companion />
+                  <span>Voy con acompañante</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="rsvp-preview-box">
+              <span class="rsvp-preview-label">Mensaje listo para WhatsApp</span>
+              <p class="rsvp-preview-text" data-rsvp-preview></p>
+            </div>
+
+            <p class="rsvp-error" role="alert" data-rsvp-error hidden></p>
+
+            <div>
+              <a
+                class="mag-btn mag-btn-solid mag-btn-wide"
+                data-rsvp-link
+                href="https://wa.me/{{rsvp.whatsapp}}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z" />
+                </svg>
+                <span>Enviar confirmación a {{name}}</span>
+              </a>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mag-footer">
+      <div class="mag-footer-inner">
+        <button
+          type="button"
+          class="photo-trigger mag-zoo-frame"
+          data-lightbox-slug="zoo-gracias"
+          aria-label="Ampliar foto: Bettsy les agradece"
+        >
+          {{photo slug="zoo-gracias" sizes="150px" class="mag-zoo-img"}}
+        </button>
+        <div>
+          <p class="mag-zoo-title">Bettsy les agradece</p>
+          <p class="mag-zoo-note">
+            Nos vemos este {{event.dateLabel}} a las {{event.timeLabel}} en {{event.venue}}.
+          </p>
+          <div class="mag-footer-links">
+            <a href="{{base}}v1/">Edición V1 Noir</a>
+            <span aria-hidden="true">·</span>
+            <a href="{{base}}v2/">Edición V2 Bordeaux</a>
+            <span aria-hidden="true">·</span>
+            <a href="{{base}}">Selector</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/v3/main.ts"></script>
+  </body>
+</html>

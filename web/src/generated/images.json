@@ -1,58 +1,12 @@
 {
-  "cumple-pasado": {
-    "width": 900,
-    "height": 1600,
-    "color": "#8c867b",
-    "widths": [
-      640,
-      900
-    ],
-    "fallbackExt": "jpg",
-    "alpha": false
-  },
-  "las-penas-escalinata": {
-    "width": 1536,
-    "height": 2048,
-    "color": "#919492",
+  "escalera-sonrisa": {
+    "width": 1600,
+    "height": 900,
+    "color": "#56524e",
     "widths": [
       640,
       1280,
-      1536
-    ],
-    "fallbackExt": "jpg",
-    "alpha": false
-  },
-  "malecon-columpio": {
-    "width": 1536,
-    "height": 2048,
-    "color": "#7e7564",
-    "widths": [
-      640,
-      1280,
-      1536
-    ],
-    "fallbackExt": "jpg",
-    "alpha": false
-  },
-  "mirador-espalda": {
-    "width": 1536,
-    "height": 2048,
-    "color": "#8f8c8e",
-    "widths": [
-      640,
-      1280,
-      1536
-    ],
-    "fallbackExt": "jpg",
-    "alpha": false
-  },
-  "noche-baranda": {
-    "width": 853,
-    "height": 1280,
-    "color": "#2d2620",
-    "widths": [
-      640,
-      853
+      1600
     ],
     "fallbackExt": "jpg",
     "alpha": false
@@ -79,14 +33,13 @@
     "fallbackExt": "png",
     "alpha": true
   },
-  "retrato-bokeh": {
-    "width": 1365,
-    "height": 2048,
-    "color": "#9e94a1",
+  "selfie-lentes": {
+    "width": 762,
+    "height": 1014,
+    "color": "#4a4135",
     "widths": [
       640,
-      1280,
-      1365
+      762
     ],
     "fallbackExt": "jpg",
     "alpha": false
@@ -119,17 +72,6 @@
     "widths": [
       640,
       1024
-    ],
-    "fallbackExt": "jpg",
-    "alpha": false
-  },
-  "trabajando": {
-    "width": 1152,
-    "height": 2048,
-    "color": "#706163",
-    "widths": [
-      640,
-      1152
     ],
     "fallbackExt": "jpg",
     "alpha": false

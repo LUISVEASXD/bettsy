@@ -13,6 +13,9 @@
 
     <div class="noir-ticker">
       <div class="noir-ticker-inner">
+        <div class="noir-ticker-left">
+          <a class="noir-switch" href="{{base}}">Ediciones</a>
+        </div>
         <span class="noir-ticker-item">
           <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
             <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
@@ -22,7 +25,11 @@
             <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
           </svg>
         </span>
-        <a class="noir-switch" href="{{base}}v2/">Ver edición Bordeaux</a>
+        <div class="noir-ticker-right">
+          <a class="noir-switch" href="{{base}}v2/">V2 Bordeaux</a>
+          <span aria-hidden="true">·</span>
+          <a class="noir-switch" href="{{base}}v3/">V3 Revista</a>
+        </div>
       </div>
     </div>
 
@@ -31,17 +38,16 @@
         <a class="noir-wordmark" href="{{base}}">{{name}}</a>
         <p class="noir-edition">{{edition}}</p>
       </div>
-      <nav class="noir-nav" aria-label="Secciones de la edición">
+      <nav class="noir-nav" aria-label="Secciones de la invitación">
         <a href="#invitacion">Invitación</a>
-        <a href="#historia">Su historia</a>
-        <a href="#galeria">Galería</a>
+        <a href="#historia">Nota</a>
         <a href="#quiz">Quiz</a>
         <a href="#confirmar">Confirmar</a>
       </nav>
     </header>
 
     <main id="contenido">
-      <!-- Hero triptych inspired by The Pare -->
+      <!-- Hero triptych using curated imgUSAR photos -->
       <section class="noir-hero hero-stage" aria-label="Portada de cumpleaños">
         <div class="noir-triptych">
           <figure class="noir-panel noir-panel-side">
@@ -51,7 +57,7 @@
             {{photo slug="silueta-sol" sizes="(max-width: 768px) 100vw, 38vw" class="noir-panel-img" eager}}
           </figure>
           <figure class="noir-panel noir-panel-side">
-            {{photo slug="noche-baranda" sizes="(max-width: 768px) 50vw, 33vw" class="noir-panel-img" eager}}
+            {{photo slug="selfie-lentes" sizes="(max-width: 768px) 50vw, 33vw" class="noir-panel-img" eager}}
           </figure>
         </div>
 
@@ -70,61 +76,59 @@
         </div>
       </section>
 
-      <!-- Editorial Article + Sticky Invitation Sidebar -->
+      <!-- Concise Note + Invitation Card featuring sofa-noche (sentada) -->
       <section class="noir-editorial" id="historia">
         <div class="noir-editorial-grid">
           <article class="noir-article">
             <header class="noir-article-head">
               <h2 class="noir-article-title">{{article.headline}}</h2>
               <p class="noir-article-dek">{{article.dek}}</p>
-              <div class="noir-byline">
-                <span>{{article.byline}}</span>
-                <span aria-hidden="true">·</span>
-                <span>{{article.readTime}}</span>
-              </div>
             </header>
-
-            <!-- About-style overlapping 3-photo collage -->
-            <div class="noir-collage" aria-label="Collage fotográfico sobre Bettsy">
-              <button
-                type="button"
-                class="photo-trigger noir-collage-main gallery-reveal"
-                data-lightbox-slug="silueta-baile"
-                aria-label="Ampliar foto: silueta en la playa"
-              >
-                {{photo slug="silueta-baile" sizes="(max-width: 768px) 80vw, 420px" class="noir-collage-img"}}
-              </button>
-              <button
-                type="button"
-                class="photo-trigger noir-collage-left gallery-reveal"
-                data-lightbox-slug="retrato-bokeh"
-                aria-label="Ampliar foto: retrato sonriente"
-              >
-                {{photo slug="retrato-bokeh" sizes="(max-width: 768px) 40vw, 220px" class="noir-collage-img"}}
-              </button>
-              <button
-                type="button"
-                class="photo-trigger noir-collage-right gallery-reveal"
-                data-lightbox-slug="sofa-noche"
-                aria-label="Ampliar foto: noche en el sofá"
-              >
-                {{photo slug="sofa-noche" sizes="(max-width: 768px) 38vw, 210px" class="noir-collage-img"}}
-              </button>
-            </div>
 
             <div class="noir-prose">
               <p class="noir-dropcap">{{article.paragraphs.0}}</p>
               <p>{{article.paragraphs.1}}</p>
-              <blockquote class="noir-pullquote">
-                <p>“{{article.pullQuote}}”</p>
-              </blockquote>
-              <p>{{article.paragraphs.2}}</p>
+            </div>
+
+            <div class="noir-duo-gallery" aria-label="Postales de Bettsy">
+              <figure class="noir-duo-card gallery-reveal">
+                <button
+                  type="button"
+                  class="photo-trigger noir-duo-frame noir-duo-tall"
+                  data-lightbox-slug="silueta-baile"
+                  aria-label="Ampliar foto en Salinas"
+                >
+                  {{photo slug="silueta-baile" sizes="(max-width: 768px) 92vw, 320px" class="noir-collage-img"}}
+                </button>
+                <figcaption>Salinas · Atardecer frente al mar</figcaption>
+              </figure>
+
+              <figure class="noir-duo-card gallery-reveal">
+                <button
+                  type="button"
+                  class="photo-trigger noir-duo-frame noir-duo-wide"
+                  data-lightbox-slug="escalera-sonrisa"
+                  aria-label="Ampliar foto entre risas"
+                >
+                  {{photo slug="escalera-sonrisa" sizes="(max-width: 768px) 92vw, 420px" class="noir-collage-img"}}
+                </button>
+                <figcaption>Entre risas · Lista para festejar</figcaption>
+              </figure>
             </div>
           </article>
 
           <aside class="noir-invite-aside" id="invitacion" aria-label="Datos de la invitación">
             <div class="noir-invite-card">
-              <h2 class="noir-aside-title">La invitación</h2>
+              <button
+                type="button"
+                class="photo-trigger noir-invite-photo"
+                data-lightbox-slug="sofa-noche"
+                aria-label="Ampliar foto de invitación"
+              >
+                {{photo slug="sofa-noche" sizes="(max-width: 768px) 92vw, 380px" class="noir-invite-img"}}
+              </button>
+
+              <h2 class="noir-aside-title">Datos de la invitación</h2>
 
               <dl class="noir-facts">
                 <div class="noir-fact">
@@ -139,14 +143,10 @@
                   <dt>Hora</dt>
                   <dd>{{event.timeLabel}}</dd>
                 </div>
-                <div class="noir-fact">
-                  <dt>Dress code</dt>
-                  <dd>{{event.dressCode}}</dd>
-                </div>
               </dl>
 
               <div class="noir-countdown-wrap">
-                <p class="noir-sub-label">Falta para el brindis</p>
+                <p class="noir-sub-label">Cuenta regresiva</p>
                 <div data-countdown></div>
               </div>
 
@@ -189,141 +189,9 @@
         </div>
       </section>
 
-      <!-- Su mundo: 4-card editorial gallery (mirrors Shop Categories) -->
-      <section class="noir-section" id="galeria">
-        <div class="noir-section-head">
-          <h2 class="noir-section-title">Su mundo</h2>
-          <p class="noir-section-note">Toca cualquier retrato para abrirlo en pantalla completa.</p>
-        </div>
-
-        <div class="noir-world-grid">
-          <button
-            type="button"
-            class="photo-trigger noir-world-card gallery-reveal"
-            data-lightbox-slug="malecon-columpio"
-          >
-            <span class="noir-world-frame">
-              {{photo slug="malecon-columpio" sizes="(max-width: 640px) 48vw, 24vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-world-label">
-              <span>El Malecón</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-world-card gallery-reveal"
-            data-lightbox-slug="las-penas-escalinata"
-          >
-            <span class="noir-world-frame">
-              {{photo slug="las-penas-escalinata" sizes="(max-width: 640px) 48vw, 24vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-world-label">
-              <span>Las Peñas</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-world-card gallery-reveal"
-            data-lightbox-slug="mirador-espalda"
-          >
-            <span class="noir-world-frame">
-              {{photo slug="mirador-espalda" sizes="(max-width: 640px) 48vw, 24vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-world-label">
-              <span>La ciudad desde arriba</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-world-card gallery-reveal"
-            data-lightbox-slug="trabajando"
-          >
-            <span class="noir-world-frame">
-              {{photo slug="trabajando" sizes="(max-width: 640px) 48vw, 24vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-world-label">
-              <span>La que no para</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </span>
-          </button>
-        </div>
-      </section>
-
-      <!-- Archivo strip (mirrors Shop the Faves) -->
-      <section class="noir-section noir-archive-section" aria-label="Archivo fotográfico">
-        <div class="noir-section-head">
-          <h2 class="noir-section-title">
-            Archivo
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
-            </svg>
-          </h2>
-        </div>
-
-        <div class="noir-archive-row">
-          <button
-            type="button"
-            class="photo-trigger noir-archive-item gallery-reveal"
-            data-lightbox-slug="cumple-pasado"
-          >
-            <span class="noir-archive-frame">
-              {{photo slug="cumple-pasado" sizes="(max-width: 640px) 46vw, 22vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-archive-caption">Cumple pasado</span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-archive-item gallery-reveal"
-            data-lightbox-slug="silueta-sol"
-          >
-            <span class="noir-archive-frame">
-              {{photo slug="silueta-sol" sizes="(max-width: 640px) 46vw, 22vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-archive-caption">Atardecer en la playa</span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-archive-item gallery-reveal"
-            data-lightbox-slug="pose-negro"
-          >
-            <span class="noir-archive-frame">
-              {{photo slug="pose-negro" sizes="(max-width: 640px) 46vw, 22vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-archive-caption">Look en negro</span>
-          </button>
-
-          <button
-            type="button"
-            class="photo-trigger noir-archive-item gallery-reveal"
-            data-lightbox-slug="noche-baranda"
-          >
-            <span class="noir-archive-frame">
-              {{photo slug="noche-baranda" sizes="(max-width: 640px) 46vw, 22vw" class="noir-world-img"}}
-            </span>
-            <span class="noir-archive-caption">Noche en Guayaquil</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- Quiz -->
+      <!-- Redesigned Interactive Quiz -->
       <section class="noir-section noir-quiz-section" id="quiz">
-        <div class="noir-section-head">
+        <div class="noir-section-head noir-section-head-center">
           <h2 class="noir-section-title">{{quiz.title}}</h2>
           <p class="noir-section-note">{{quiz.subtitle}}</p>
         </div>
@@ -336,10 +204,10 @@
           <div class="noir-rsvp-intro">
             <h2 class="noir-section-title">Confirma tu asistencia</h2>
             <p class="noir-rsvp-lead">
-              Escribe tu nombre y dinos si vienes acompañado. Al tocar el botón se abrirá WhatsApp con tu confirmación lista para enviar a {{name}}.
+              Escribe tu nombre y envía tu confirmación directo al WhatsApp de {{name}}.
             </p>
             <p class="noir-rsvp-meta">
-              {{event.dateLabel}} · {{event.timeLabel}} · {{event.venue}}, {{event.city}}
+              {{event.venue}} · {{event.dateLabel}} · {{event.timeLabel}}
             </p>
           </div>
 
@@ -364,17 +232,17 @@
               <div class="rsvp-radio-row">
                 <label class="rsvp-radio">
                   <input type="radio" name="acompanante" value="no" checked data-rsvp-companion />
-                  <span>No, voy por mi cuenta</span>
+                  <span>Voy por mi cuenta</span>
                 </label>
                 <label class="rsvp-radio">
                   <input type="radio" name="acompanante" value="si" data-rsvp-companion />
-                  <span>Sí, voy con acompañante</span>
+                  <span>Voy con acompañante</span>
                 </label>
               </div>
             </fieldset>
 
             <div class="rsvp-preview-box">
-              <span class="rsvp-preview-label">Vista previa del mensaje</span>
+              <span class="rsvp-preview-label">Mensaje de WhatsApp</span>
               <p class="rsvp-preview-text" data-rsvp-preview></p>
             </div>
 
@@ -399,7 +267,7 @@
       </section>
     </main>
 
-    <!-- Playful closing footer with zoo-gracias -->
+    <!-- Closing footer with zoo-gracias -->
     <footer class="noir-footer">
       <div class="noir-footer-card">
         <button
@@ -413,12 +281,14 @@
         <div class="noir-footer-copy">
           <p class="noir-footer-sign">Bettsy les agradece</p>
           <p class="noir-footer-note">
-            Gracias por leer esta edición completa. Nos vemos el {{event.dateLabel}} a las {{event.timeLabel}} en {{event.venue}}.
+            Nos vemos este {{event.dateLabel}} a las {{event.timeLabel}} en {{event.venue}}.
           </p>
           <div class="noir-footer-links">
-            <a href="{{base}}v2/">Explorar edición Bordeaux</a>
+            <a href="{{base}}v2/">Edición V2 Bordeaux</a>
             <span aria-hidden="true">·</span>
-            <a href="{{base}}">Volver al selector de versiones</a>
+            <a href="{{base}}v3/">Edición V3 Revista</a>
+            <span aria-hidden="true">·</span>
+            <a href="{{base}}">Selector</a>
           </div>
         </div>
       </div>

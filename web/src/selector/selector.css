@@ -1,4 +1,4 @@
-/* Editorial Edition Selector (V1 Noir vs V2 Bordeaux) */
+/* Editorial Edition Selector (V1 Noir, V2 Bordeaux, V3 Revista) */
 
 :root {
   --bg: #0e0a0b;
@@ -14,31 +14,31 @@
 }
 
 .sel-page {
-  max-width: 1180px;
+  max-width: 1260px;
   margin: 0 auto;
-  padding: clamp(2.5rem, 6vw, 4.5rem) 1.25rem 3.5rem;
+  padding: clamp(2.2rem, 5vw, 4rem) 1.25rem 3.2rem;
   display: grid;
-  gap: clamp(2rem, 4.5vw, 3.5rem);
+  gap: clamp(1.85rem, 4vw, 3rem);
 }
 
 .sel-header {
   text-align: center;
-  max-width: 62ch;
+  max-width: 58ch;
   margin: 0 auto;
 }
 
 .sel-meta {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   letter-spacing: 0.1em;
   color: var(--accent);
 }
 
 .sel-title {
-  margin: 0.35rem 0 0.75rem;
+  margin: 0.3rem 0 0.5rem;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(3.2rem, 8vw, 5.5rem);
+  font-size: clamp(3.2rem, 8vw, 5.4rem);
   line-height: 0.92;
   color: var(--ink);
 }
@@ -46,13 +46,12 @@
 .sel-subtitle {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 1rem;
-  line-height: 1.65;
+  font-size: 0.98rem;
 }
 
 .sel-grid {
   display: grid;
-  gap: 1.75rem;
+  gap: 1.5rem;
 }
 
 .sel-card {
@@ -81,7 +80,8 @@
   background: #0b0b0b;
 }
 
-.sel-cover-v1 picture {
+.sel-cover-v1 picture,
+.sel-v3-photo picture {
   display: block;
   width: 100%;
   height: 100%;
@@ -108,13 +108,13 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 0.2rem;
+  gap: 0.15rem;
   padding: 1rem;
 }
 
 .sel-v1-script {
   font-family: var(--font-script);
-  font-size: 2.1rem;
+  font-size: 1.9rem;
   color: #f2ede6;
   line-height: 0.9;
 }
@@ -122,7 +122,7 @@
 .sel-v1-title {
   font-family: var(--font-v1);
   font-weight: 300;
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-size: clamp(2.1rem, 3.8vw, 3rem);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #f2ede6;
@@ -131,10 +131,10 @@
 
 .sel-v1-tag {
   margin-top: 0.35rem;
-  padding: 0.25rem 0.75rem;
+  padding: 0.2rem 0.65rem;
   font-family: var(--font-v1);
-  font-size: 0.88rem;
-  letter-spacing: 0.1em;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
   border: 1px solid rgba(242, 237, 230, 0.45);
   background: rgba(11, 11, 11, 0.76);
   color: #f2ede6;
@@ -163,12 +163,12 @@
 
 .sel-v2-bg-word {
   font-family: var(--font-display);
-  font-size: clamp(4.4rem, 7.8vw, 6.6rem);
+  font-size: clamp(3.8rem, 6vw, 5.4rem);
   line-height: 0.85;
   text-transform: uppercase;
   letter-spacing: -0.02em;
   color: #e3c3ad;
-  padding-top: 0.9rem;
+  padding-top: 0.85rem;
   z-index: 1;
   user-select: none;
 }
@@ -199,10 +199,49 @@
   filter: drop-shadow(0 12px 22px rgba(10, 3, 5, 0.65));
 }
 
-.sel-card-body {
-  padding: 1.5rem 1.5rem 1.65rem;
+/* V3 preview cover */
+.sel-cover-v3 {
+  background: #f6f1eb;
+  padding: 0.85rem 1rem 0;
   display: grid;
-  gap: 0.85rem;
+}
+
+.sel-v3-paper {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.55rem;
+  overflow: hidden;
+}
+
+.sel-v3-head {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.5vw, 2.7rem);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #1b1413;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid #1b1413;
+}
+
+.sel-v3-photo {
+  overflow: hidden;
+  border: 1px solid rgba(27, 20, 19, 0.16);
+  border-bottom: 0;
+}
+
+.sel-v3-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 26%;
+}
+
+.sel-card-body {
+  padding: 1.35rem 1.4rem 1.5rem;
+  display: grid;
+  gap: 0.75rem;
   align-content: space-between;
 }
 
@@ -210,7 +249,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
 }
 
@@ -218,13 +257,13 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 1.8rem;
+  font-size: 1.7rem;
   color: var(--ink);
 }
 
 .sel-badge {
-  font-size: 0.78rem;
-  padding: 0.25rem 0.65rem;
+  font-size: 0.76rem;
+  padding: 0.22rem 0.6rem;
   border: 1px solid var(--rule);
   color: var(--ink-muted);
 }
@@ -235,10 +274,17 @@
   color: #f4dfd0;
 }
 
+.sel-badge-new {
+  border-color: #f6f1eb;
+  background: #f6f1eb;
+  color: #1b1413;
+  font-weight: 600;
+}
+
 .sel-card-body p {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.96rem;
+  font-size: 0.93rem;
 }
 
 .sel-cta {
@@ -247,21 +293,20 @@
   gap: 0.45rem;
   color: var(--accent);
   font-weight: 500;
-  font-size: 0.94rem;
-  margin-top: 0.25rem;
+  font-size: 0.92rem;
 }
 
 .sel-footer {
   text-align: center;
-  padding-top: 1.5rem;
+  padding-top: 1.4rem;
   border-top: 1px solid var(--rule);
   color: var(--ink-muted);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
-@media (min-width: 820px) {
+@media (min-width: 900px) {
   .sel-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
   }
 }

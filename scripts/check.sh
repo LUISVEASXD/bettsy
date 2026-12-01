@@ -16,7 +16,7 @@ npm test
 echo "==> 3/5 Production builds (root + GitHub Pages subpath)"
 BASE_PATH=/bettsy/ npm run build
 grep -q '/bettsy/img/' dist/v1/index.html
-! grep -q '{{' dist/index.html dist/v1/index.html dist/v2/index.html
+! grep -q '{{' dist/index.html dist/v1/index.html dist/v2/index.html dist/v3/index.html
 npm run build
 
 echo "==> 4/5 Go fmt, vet & tests"

@@ -31,7 +31,7 @@ export function buildIcs(
   const end = new Date(event.endISO);
   const summary = `Cumpleaños de ${celebrantName} — ${event.venue}`;
   const location = `${event.venue}, ${event.city}`;
-  const description = `Celebración de cumpleaños de ${celebrantName}. Dress code: ${event.dressCode}. Ubicación: ${event.mapsUrl}`;
+  const description = `Celebración de cumpleaños de ${celebrantName} en ${event.venue}. Ubicación: ${event.mapsUrl}`;
   const uid = `bettsy-cumple-2026@${event.city.toLowerCase().replace(/\s+/g, '-')}.local`;
 
   const lines = [
@@ -66,7 +66,7 @@ export function googleCalendarUrl(event: EventInfo, celebrantName = 'Bettsy'): s
     text: `Cumpleaños de ${celebrantName} — ${event.venue}`,
     dates: `${start}/${end}`,
     location: `${event.venue}, ${event.city}`,
-    details: `Celebración de cumpleaños de ${celebrantName}. Dress code: ${event.dressCode}. Mapa: ${event.mapsUrl}`,
+    details: `Celebración de cumpleaños de ${celebrantName} en ${event.venue}. Mapa: ${event.mapsUrl}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }

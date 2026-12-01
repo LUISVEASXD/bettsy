@@ -39,8 +39,7 @@ def test_manifest_matches_event_photos_and_variants_exist() -> None:
     manifest = _load_json(MANIFEST_PATH)
 
     expected_slugs = {p["slug"] for p in event["photos"]}
-    assert expected_slugs.issubset(set(manifest.keys()))
-    assert "pose-negro-cutout" in manifest
+    assert set(manifest.keys()) == expected_slugs | {"pose-negro-cutout"}
 
     for slug in expected_slugs:
         entry = manifest[slug]
@@ -60,7 +59,7 @@ def test_manifest_matches_event_photos_and_variants_exist() -> None:
 
 def test_no_exif_metadata_in_generated_images() -> None:
     files = list(OUT_IMG_DIR.glob("*.jpg")) + list(OUT_IMG_DIR.glob("*.webp"))
-    assert len(files) >= 24
+    assert len(files) >= 14
 
     for path in files:
         with Image.open(path) as img:
