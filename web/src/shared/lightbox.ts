@@ -28,6 +28,7 @@ export interface LightboxController {
     message?: string;
     width?: number;
     height?: number;
+    deferLightDismiss?: boolean;
   }): void;
 }
 
@@ -132,6 +133,20 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
       messageEl.hidden = true;
     }
     captionEl.textContent = opts.caption;
+
+    if (opts.deferLightDismiss) {
+      // Prevent the releasing pointerup/click from a long-press from immediately light-dismissing the dialog
+      dialog.setAttribute('closedby', 'closerequest');
+      const restoreLightDismiss = () => {
+        window.setTimeout(() => {
+          dialog.setAttribute('closedby', 'any');
+        }, 60);
+      };
+      window.addEventListener('pointerup', restoreLightDismiss, { once: true });
+      window.addEventListener('pointercancel', restoreLightDismiss, { once: true });
+    } else {
+      dialog.setAttribute('closedby', 'any');
+    }
 
     if (!dialog.open) {
       dialog.showModal();

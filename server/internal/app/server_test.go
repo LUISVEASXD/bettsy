@@ -455,3 +455,113 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 		t.Fatalf("expected 429 after 6 failed PIN attempts, got %d", lockedRec.Code)
 	}
 }
+
+func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
+	h := setupTestHandler(t)
+	pngBytes := makeTestPNG(t, 48, 64)
+
+	// Guest A uploads a photo -> gets pin + owner cookies
+	upReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "Primera frase", map[string][]byte{"a.png": pngBytes}, nil, "203.0.113.50")
+	upRec := httptest.NewRecorder()
+	h.ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", upRec.Code, upRec.Body.String())
+	}
+	guestACookies := upRec.Result().Cookies()
+
+	var upResp struct {
+		Added []GuestPhotoView `json:"added"`
+	}
+	if err := json.Unmarshal(upRec.Body.Bytes(), &upResp); err != nil {
+		t.Fatalf("unmarshal upload: %v", err)
+	}
+	if len(upResp.Added) != 1 || !upResp.Added[0].CanEdit || !upResp.Added[0].CanDelete {
+		t.Fatalf("expected uploader to have canEdit & canDelete, got %+v", upResp.Added)
+	}
+	photoID := upResp.Added[0].ID
+	origURL := upResp.Added[0].URL
+
+	// Guest B uploads their own photo -> gets a different owner cookie
+	upB := buildPhotoUploadReq(t, "Mateo", "Ruiz", "4242", "Hola", map[string][]byte{"b.png": pngBytes}, nil, "203.0.113.51")
+	recB := httptest.NewRecorder()
+	h.ServeHTTP(recB, upB)
+	guestBCookies := recB.Result().Cookies()
+
+	// Guest B CANNOT edit or delete Guest A's photo (403)
+	forbidEdit := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"Hacker","lastName":"Uno","message":"No"}`))
+	forbidEdit.Header.Set("Content-Type", "application/json")
+	forbidEdit.RemoteAddr = "203.0.113.51:1234"
+	for _, c := range guestBCookies {
+		forbidEdit.AddCookie(c)
+	}
+	forbidEditRec := httptest.NewRecorder()
+	h.ServeHTTP(forbidEditRec, forbidEdit)
+	if forbidEditRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-owner edit, got %d: %s", forbidEditRec.Code, forbidEditRec.Body.String())
+	}
+
+	forbidDel := httptest.NewRequest(http.MethodDelete, "/api/photos/"+photoID, nil)
+	forbidDel.RemoteAddr = "203.0.113.51:1234"
+	for _, c := range guestBCookies {
+		forbidDel.AddCookie(c)
+	}
+	forbidDelRec := httptest.NewRecorder()
+	h.ServeHTTP(forbidDelRec, forbidDel)
+	if forbidDelRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-owner delete, got %d", forbidDelRec.Code)
+	}
+
+	// Guest A edits their photo ONCE (200) -> message updated and canEdit becomes false
+	editReq := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"Camila","lastName":"Torres","message":"Frase editada"}`))
+	editReq.Header.Set("Content-Type", "application/json")
+	editReq.RemoteAddr = "203.0.113.50:1234"
+	for _, c := range guestACookies {
+		editReq.AddCookie(c)
+	}
+	editRec := httptest.NewRecorder()
+	h.ServeHTTP(editRec, editReq)
+	if editRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on first edit, got %d: %s", editRec.Code, editRec.Body.String())
+	}
+	var editResp struct {
+		Photo GuestPhotoView `json:"photo"`
+	}
+	if err := json.Unmarshal(editRec.Body.Bytes(), &editResp); err != nil {
+		t.Fatalf("unmarshal edit: %v", err)
+	}
+	if editResp.Photo.Message != "Frase editada" || editResp.Photo.CanEdit || !editResp.Photo.Edited || !editResp.Photo.CanDelete {
+		t.Fatalf("unexpected photo after 1st edit: %+v", editResp.Photo)
+	}
+
+	// Guest A tries to edit a SECOND time -> rejected (409 Conflict)
+	edit2Req := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"Camila","lastName":"Torres","message":"Segundo intento"}`))
+	edit2Req.Header.Set("Content-Type", "application/json")
+	edit2Req.RemoteAddr = "203.0.113.50:1234"
+	for _, c := range guestACookies {
+		edit2Req.AddCookie(c)
+	}
+	edit2Rec := httptest.NewRecorder()
+	h.ServeHTTP(edit2Rec, edit2Req)
+	if edit2Rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 on second edit, got %d: %s", edit2Rec.Code, edit2Rec.Body.String())
+	}
+
+	// Guest A deletes their photo -> 200 and /uploads/<file> returns 404
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/photos/"+photoID, nil)
+	delReq.RemoteAddr = "203.0.113.50:1234"
+	for _, c := range guestACookies {
+		delReq.AddCookie(c)
+	}
+	delRec := httptest.NewRecorder()
+	h.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on owner delete, got %d: %s", delRec.Code, delRec.Body.String())
+	}
+
+	goneReq := httptest.NewRequest(http.MethodGet, origURL, nil)
+	goneRec := httptest.NewRecorder()
+	h.ServeHTTP(goneRec, goneReq)
+	if goneRec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after deleting photo, got %d", goneRec.Code)
+	}
+}

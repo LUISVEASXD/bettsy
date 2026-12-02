@@ -29,6 +29,7 @@ import (
 
 const (
 	pinCookieName       = "bettsy_album_pin"
+	ownerCookieName     = "bettsy_album_owner"
 	pinCookieMaxAgeSecs = 30 * 24 * 60 * 60 // 30 days persistent across browser restarts
 	maxUploadBodyBytes  = 25 << 20          // 25 MiB per request
 	maxSingleFileBytes  = 12 << 20          // 12 MiB per file
@@ -37,21 +38,39 @@ const (
 	maxImagePixels      = 36_000_000 // ~6000x6000 anti-decompression-bomb guard
 	maxNameRunes        = 40
 	maxMessageRunes     = 280
+	maxPhotoEdits       = 1
 )
 
 var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.jpg$`)
 
-// GuestPhoto represents a validated photo uploaded by an invited guest.
+// GuestPhoto represents a validated photo persisted in photos.json.
 type GuestPhoto struct {
 	ID         string `json:"id"`
 	FirstName  string `json:"firstName"`
 	LastName   string `json:"lastName"`
 	Message    string `json:"message,omitempty"`
+	OwnerHash  string `json:"ownerHash,omitempty"`
+	EditCount  int    `json:"editCount,omitempty"`
 	Filename   string `json:"-"`
 	URL        string `json:"url"`
 	Width      int    `json:"width"`
 	Height     int    `json:"height"`
 	UploadedAt string `json:"uploadedAt"`
+}
+
+// GuestPhotoView is the sanitized API response per request (never exposes OwnerHash).
+type GuestPhotoView struct {
+	ID         string `json:"id"`
+	FirstName  string `json:"firstName"`
+	LastName   string `json:"lastName"`
+	Message    string `json:"message,omitempty"`
+	URL        string `json:"url"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
+	UploadedAt string `json:"uploadedAt"`
+	CanEdit    bool   `json:"canEdit"`
+	CanDelete  bool   `json:"canDelete"`
+	Edited     bool   `json:"edited,omitempty"`
 }
 
 type photoStore struct {
@@ -211,14 +230,85 @@ func (ps *photoStore) saveIndexLocked() error {
 	return nil
 }
 
-func (ps *photoStore) listPhotos() []GuestPhoto {
+func (ps *photoStore) hashOwnerToken(raw string) string {
+	clean := strings.TrimSpace(raw)
+	if len(clean) < 16 {
+		return ""
+	}
+	mac := hmac.New(sha256.New, ps.sessionKey)
+	_, _ = mac.Write([]byte("owner-v1:" + clean))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (ps *photoStore) requestOwnerHash(r *http.Request) string {
 	if ps == nil {
-		return []GuestPhoto{}
+		return ""
+	}
+	c, err := r.Cookie(ownerCookieName)
+	if err != nil || c.Value == "" {
+		return ""
+	}
+	return ps.hashOwnerToken(c.Value)
+}
+
+func (ps *photoStore) ensureOwnerCookie(w http.ResponseWriter, r *http.Request) string {
+	if existing := ps.requestOwnerHash(r); existing != "" {
+		return existing
+	}
+	rawToken := randomHex(16)
+	http.SetCookie(w, &http.Cookie{
+		Name:     ownerCookieName,
+		Value:    rawToken,
+		Path:     "/",
+		MaxAge:   pinCookieMaxAgeSecs,
+		HttpOnly: true,
+		Secure:   isHTTPSRequest(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+	return ps.hashOwnerToken(rawToken)
+}
+
+func canManageWith(unlocked bool, ownerHash string, p GuestPhoto) bool {
+	if !unlocked {
+		return false
+	}
+	// Legacy uploads created before per-browser ownership allow management when PIN is unlocked
+	if p.OwnerHash == "" {
+		return true
+	}
+	if ownerHash == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(ownerHash), []byte(p.OwnerHash)) == 1
+}
+
+func toPhotoView(p GuestPhoto, unlocked bool, ownerHash string) GuestPhotoView {
+	manage := canManageWith(unlocked, ownerHash, p)
+	return GuestPhotoView{
+		ID:         p.ID,
+		FirstName:  p.FirstName,
+		LastName:   p.LastName,
+		Message:    p.Message,
+		URL:        p.URL,
+		Width:      p.Width,
+		Height:     p.Height,
+		UploadedAt: p.UploadedAt,
+		CanEdit:    manage && p.EditCount < maxPhotoEdits,
+		CanDelete:  manage,
+		Edited:     p.EditCount > 0,
+	}
+}
+
+func (ps *photoStore) listPhotoViews(unlocked bool, ownerHash string) []GuestPhotoView {
+	if ps == nil {
+		return []GuestPhotoView{}
 	}
 	ps.mu.RLock()
 	defer ps.mu.RUnlock()
-	out := make([]GuestPhoto, len(ps.photos))
-	copy(out, ps.photos)
+	out := make([]GuestPhotoView, len(ps.photos))
+	for i, p := range ps.photos {
+		out[i] = toPhotoView(p, unlocked, ownerHash)
+	}
 	return out
 }
 
@@ -392,10 +482,12 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func (ps *photoStore) handleGetPhotos(w http.ResponseWriter, r *http.Request) {
+	unlocked := ps.hasValidPinCookie(r)
+	ownerHash := ps.requestOwnerHash(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"uploadEnabled": ps.uploadEnabled(),
-		"unlocked":      ps.hasValidPinCookie(r),
-		"photos":        ps.listPhotos(),
+		"unlocked":      unlocked,
+		"photos":        ps.listPhotoViews(unlocked, ownerHash),
 	})
 }
 
@@ -505,6 +597,8 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	ownerHash := ps.ensureOwnerCookie(w, r)
+
 	type preparedPhoto struct {
 		meta  GuestPhoto
 		bytes []byte
@@ -556,6 +650,7 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 				FirstName:  firstName,
 				LastName:   lastName,
 				Message:    message,
+				OwnerHash:  ownerHash,
 				Filename:   filename,
 				URL:        "/uploads/" + filename,
 				Width:      wPx,
@@ -588,8 +683,14 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 	// Prepend newest uploads so guests see their photos right at the start of the carousel
 	ps.photos = append(added, ps.photos...)
 	saveErr := ps.saveIndexLocked()
-	snapshot := make([]GuestPhoto, len(ps.photos))
-	copy(snapshot, ps.photos)
+	addedViews := make([]GuestPhotoView, len(added))
+	for i, p := range added {
+		addedViews[i] = toPhotoView(p, true, ownerHash)
+	}
+	allViews := make([]GuestPhotoView, len(ps.photos))
+	for i, p := range ps.photos {
+		allViews[i] = toPhotoView(p, true, ownerHash)
+	}
 	ps.mu.Unlock()
 
 	if saveErr != nil {
@@ -601,8 +702,260 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"unlocked": true,
-		"added":    added,
-		"photos":   snapshot,
+		"added":    addedViews,
+		"photos":   allViews,
+	})
+}
+
+func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
+	if !ps.uploadEnabled() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error": "La edición de fotos no está habilitada en este entorno.",
+		})
+		return
+	}
+	if !ps.uploadLimit.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "Demasiadas solicitudes seguidas. Espera un minuto.",
+		})
+		return
+	}
+	if !ps.hasValidPinCookie(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "Tu sesión de PIN no está activa en este navegador.",
+		})
+		return
+	}
+
+	photoID := strings.TrimSpace(r.PathValue("id"))
+	if photoID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Foto no especificada."})
+		return
+	}
+
+	var rawFirst, rawLast, rawMessage string
+	var newJPEG []byte
+	var newW, newH int
+
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, maxSingleFileBytes+(1<<20))
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+				"error": "La imagen supera el tamaño máximo permitido (12 MB).",
+			})
+			return
+		}
+		defer func() {
+			if r.MultipartForm != nil {
+				_ = r.MultipartForm.RemoveAll()
+			}
+		}()
+		rawFirst = r.FormValue("firstName")
+		rawLast = r.FormValue("lastName")
+		rawMessage = r.FormValue("message")
+
+		files := r.MultipartForm.File["photo"]
+		if len(files) == 0 {
+			files = r.MultipartForm.File["photos"]
+		}
+		if len(files) > 0 {
+			fh := files[0]
+			if fh.Size > maxSingleFileBytes {
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+					"error": "La nueva foto supera los 12 MB permitidos.",
+				})
+				return
+			}
+			f, err := fh.Open()
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No se pudo leer la nueva foto."})
+				return
+			}
+			rawBytes, readErr := io.ReadAll(io.LimitReader(f, maxSingleFileBytes+1))
+			_ = f.Close()
+			if readErr != nil || int64(len(rawBytes)) > maxSingleFileBytes {
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "La nueva foto supera los 12 MB permitidos."})
+				return
+			}
+			cleanBytes, wPx, hPx, imgErr := decodeAndSanitizeJPEG(rawBytes)
+			if imgErr != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": imgErr.Error()})
+				return
+			}
+			newJPEG, newW, newH = cleanBytes, wPx, hPx
+		}
+	} else {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		var body struct {
+			FirstName string `json:"firstName"`
+			LastName  string `json:"lastName"`
+			Message   string `json:"message"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Datos de edición inválidos."})
+			return
+		}
+		rawFirst = body.FirstName
+		rawLast = body.LastName
+		rawMessage = body.Message
+	}
+
+	firstName, okFirst := sanitizeGuestName(rawFirst)
+	if !okFirst {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Escribe tu nombre (entre 2 y 40 letras)."})
+		return
+	}
+	lastName, okLast := sanitizeGuestName(rawLast)
+	if !okLast {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Escribe tu apellido (entre 2 y 40 letras)."})
+		return
+	}
+	message := sanitizeGuestMessage(rawMessage)
+	ownerHash := ps.requestOwnerHash(r)
+
+	ps.mu.Lock()
+	idx := -1
+	for i, p := range ps.photos {
+		if p.ID == photoID {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		ps.mu.Unlock()
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No se encontró esa fotografía."})
+		return
+	}
+	target := ps.photos[idx]
+	if !canManageWith(true, ownerHash, target) {
+		ps.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Solo quien subió esta foto puede editarla."})
+		return
+	}
+	if target.EditCount >= maxPhotoEdits {
+		ps.mu.Unlock()
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Esta foto ya usó su única edición permitida."})
+		return
+	}
+
+	oldFilename := ""
+	if len(newJPEG) > 0 {
+		stamp := time.Now().UTC().Format("20060102_150405")
+		newFilename := fmt.Sprintf("%s_%s_%s_%s.jpg", stamp, slugifyASCII(lastName), slugifyASCII(firstName), randomHex(4))
+		if err := os.WriteFile(filepath.Join(ps.photosDir, newFilename), newJPEG, 0o640); err != nil {
+			ps.mu.Unlock()
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudo guardar la nueva fotografía."})
+			return
+		}
+		oldFilename = target.Filename
+		target.Filename = newFilename
+		target.URL = "/uploads/" + newFilename
+		target.Width = newW
+		target.Height = newH
+	}
+
+	target.FirstName = firstName
+	target.LastName = lastName
+	target.Message = message
+	target.EditCount++
+	if target.OwnerHash == "" && ownerHash != "" {
+		target.OwnerHash = ownerHash
+	}
+	ps.photos[idx] = target
+
+	saveErr := ps.saveIndexLocked()
+	updatedView := toPhotoView(target, true, ownerHash)
+	allViews := make([]GuestPhotoView, len(ps.photos))
+	for i, p := range ps.photos {
+		allViews[i] = toPhotoView(p, true, ownerHash)
+	}
+	ps.mu.Unlock()
+
+	if saveErr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudieron guardar los cambios."})
+		return
+	}
+	if oldFilename != "" && safePhotoFilenameRe.MatchString(oldFilename) {
+		_ = os.Remove(filepath.Join(ps.photosDir, oldFilename))
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"photo":  updatedView,
+		"photos": allViews,
+	})
+}
+
+func (ps *photoStore) handleDeletePhoto(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
+	if !ps.uploadEnabled() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error": "La gestión de fotos no está habilitada en este entorno.",
+		})
+		return
+	}
+	if !ps.uploadLimit.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "Demasiadas solicitudes seguidas. Espera un minuto.",
+		})
+		return
+	}
+	if !ps.hasValidPinCookie(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "Tu sesión de PIN no está activa en este navegador.",
+		})
+		return
+	}
+
+	photoID := strings.TrimSpace(r.PathValue("id"))
+	if photoID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Foto no especificada."})
+		return
+	}
+	ownerHash := ps.requestOwnerHash(r)
+
+	ps.mu.Lock()
+	idx := -1
+	for i, p := range ps.photos {
+		if p.ID == photoID {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		ps.mu.Unlock()
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No se encontró esa fotografía."})
+		return
+	}
+	target := ps.photos[idx]
+	if !canManageWith(true, ownerHash, target) {
+		ps.mu.Unlock()
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Solo quien subió esta foto puede eliminarla."})
+		return
+	}
+
+	ps.photos = append(ps.photos[:idx], ps.photos[idx+1:]...)
+	saveErr := ps.saveIndexLocked()
+	allViews := make([]GuestPhotoView, len(ps.photos))
+	for i, p := range ps.photos {
+		allViews[i] = toPhotoView(p, true, ownerHash)
+	}
+	ps.mu.Unlock()
+
+	if saveErr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudo actualizar el álbum."})
+		return
+	}
+	if safePhotoFilenameRe.MatchString(target.Filename) {
+		_ = os.Remove(filepath.Join(ps.photosDir, target.Filename))
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"deletedId": photoID,
+		"photos":    allViews,
 	})
 }
 

@@ -178,6 +178,12 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/photos", func(w http.ResponseWriter, r *http.Request) {
 		photos.handleUploadPhotos(w, r)
 	})
+	mux.HandleFunc("PATCH /api/photos/{id}", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleEditPhoto(w, r)
+	})
+	mux.HandleFunc("DELETE /api/photos/{id}", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleDeletePhoto(w, r)
+	})
 	mux.HandleFunc("POST /api/photos/lock", func(w http.ResponseWriter, r *http.Request) {
 		photos.handleLockPin(w, r)
 	})

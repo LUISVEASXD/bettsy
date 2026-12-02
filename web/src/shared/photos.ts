@@ -9,13 +9,18 @@ export interface GuestPhotoItem {
   width: number;
   height: number;
   uploadedAt: string;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  edited?: boolean;
 }
 
 interface PhotosApiResponse {
   uploadEnabled?: boolean;
   unlocked?: boolean;
   photos?: GuestPhotoItem[];
+  photo?: GuestPhotoItem;
   added?: GuestPhotoItem[];
+  deletedId?: string;
   error?: string;
 }
 
@@ -25,6 +30,8 @@ const MAX_FILES_PER_UPLOAD = 8;
 const MAX_IMAGE_DIMENSION = 1920;
 const MAX_MESSAGE_LENGTH = 280;
 const AUTOPLAY_INTERVAL_MS = 4200;
+const LONG_PRESS_MS = 420;
+const LONG_PRESS_MOVE_PX = 12;
 
 interface SelectedPhoto {
   id: string;
@@ -190,7 +197,7 @@ function wireAfterInteractionValidation(form: HTMLFormElement): { resetAll: () =
 
 export function mountGuestPhotos(
   root: HTMLElement | null,
-  _lightbox: LightboxController | null,
+  lightbox: LightboxController | null,
 ): void {
   if (!root) return;
 
@@ -210,8 +217,13 @@ export function mountGuestPhotos(
   let unlocked = false;
   let uploadEnabled = true;
   let isUploading = false;
+  let isMutating = false;
   let selected: SelectedPhoto[] = [];
   let cleanupCarousel: (() => void) | null = null;
+  let editingPhoto: GuestPhotoItem | null = null;
+  let editReplacementFile: File | null = null;
+  let editReplacementPreview: string | null = null;
+  let deletingPhoto: GuestPhotoItem | null = null;
 
   // Build native <dialog closedby="any"> upload modal once
   const dialog = document.createElement('dialog');
@@ -382,6 +394,296 @@ export function mountGuestPhotos(
   });
   dialog.addEventListener('close', () => {
     dialog.returnValue = '';
+  });
+
+  // Build compact native <dialog closedby="any"> for single-use photo edit
+  const editDialog = document.createElement('dialog');
+  editDialog.className = 'upload-dialog';
+  editDialog.setAttribute('closedby', 'any');
+  editDialog.setAttribute('aria-labelledby', 'edit-photo-title');
+  editDialog.innerHTML = `
+    <div class="upload-dialog-inner">
+      <div class="upload-dialog-head">
+        <div>
+          <h3 id="edit-photo-title" class="upload-dialog-title">Editar tarjeta</h3>
+          <p class="upload-dialog-sub">Esta tarjeta solo puede editarse una vez.</p>
+        </div>
+        <button type="button" class="lightbox-close" data-edit-close aria-label="Cerrar edición">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="upload-form" data-edit-form novalidate>
+        <div class="upload-name-grid">
+          <div class="upload-field">
+            <label class="rsvp-field-label" for="edit-first-name">Nombre</label>
+            <input id="edit-first-name" name="firstName" type="text" class="upload-input" required minlength="2" maxlength="40" data-edit-first autofocus />
+          </div>
+          <div class="upload-field">
+            <label class="rsvp-field-label" for="edit-last-name">Apellido</label>
+            <input id="edit-last-name" name="lastName" type="text" class="upload-input" required minlength="2" maxlength="40" data-edit-last />
+          </div>
+        </div>
+
+        <div class="upload-field">
+          <div class="upload-label-row">
+            <label class="rsvp-field-label" for="edit-photo-message">Palabras o recuerdo (opcional)</label>
+            <span class="upload-char-count" data-edit-message-count>0 / ${MAX_MESSAGE_LENGTH}</span>
+          </div>
+          <textarea id="edit-photo-message" name="message" rows="2" maxlength="${MAX_MESSAGE_LENGTH}" class="upload-input upload-textarea" placeholder="Escribe unas palabras para Bettsy..." data-edit-message></textarea>
+        </div>
+
+        <div class="upload-field">
+          <span class="rsvp-field-label">Cambiar fotografía (opcional)</span>
+          <label class="upload-dropzone" data-edit-dropzone>
+            <input type="file" accept="image/*" class="sr-only" data-edit-file />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <circle cx="8.5" cy="10" r="1.5" />
+              <path d="M21 15l-4.5-4.5L9 18" />
+            </svg>
+            <span class="upload-dropzone-copy">
+              <span class="upload-dropzone-title" data-edit-file-label>Mantener la foto actual o elegir otra</span>
+              <span class="upload-dropzone-meta">JPG, PNG o foto del celular</span>
+            </span>
+          </label>
+        </div>
+
+        <p class="upload-form-status" role="status" aria-live="polite" data-edit-status hidden></p>
+        <p class="upload-form-error" role="alert" data-edit-error hidden></p>
+
+        <div class="upload-actions">
+          <button type="button" class="bx-pill-btn" data-edit-cancel>Cancelar</button>
+          <button type="submit" class="bx-pill-btn bx-pill-btn-solid" data-edit-submit>Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(editDialog);
+  enableClosedByFallback(editDialog, () => !isMutating);
+
+  editDialog.addEventListener('cancel', (e) => {
+    if (isMutating) e.preventDefault();
+  });
+  editDialog.addEventListener('close', () => {
+    editDialog.returnValue = '';
+    if (editReplacementPreview) {
+      URL.revokeObjectURL(editReplacementPreview);
+      editReplacementPreview = null;
+    }
+    editReplacementFile = null;
+  });
+
+  // Build clean native confirmation <dialog> for deleting own photo (safe Cancel autofocused)
+  const deleteDialog = document.createElement('dialog');
+  deleteDialog.className = 'upload-dialog confirm-delete-dialog';
+  deleteDialog.setAttribute('closedby', 'any');
+  deleteDialog.setAttribute('aria-labelledby', 'delete-photo-title');
+  deleteDialog.innerHTML = `
+    <div class="upload-dialog-inner">
+      <div class="upload-dialog-head">
+        <h3 id="delete-photo-title" class="upload-dialog-title">¿Eliminar esta foto?</h3>
+        <button type="button" class="lightbox-close" data-delete-close aria-label="Cerrar confirmación">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="upload-form">
+        <p class="delete-dialog-copy">La tarjeta se quitará del álbum de Bettsy inmediatamente.</p>
+        <p class="upload-form-error" role="alert" data-delete-error hidden></p>
+        <div class="upload-actions">
+          <button type="button" class="bx-pill-btn" data-delete-cancel autofocus>Cancelar</button>
+          <button type="button" class="bx-pill-btn bx-pill-btn-danger" data-delete-confirm>Eliminar foto</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(deleteDialog);
+  enableClosedByFallback(deleteDialog, () => !isMutating);
+  deleteDialog.addEventListener('cancel', (e) => {
+    if (isMutating) e.preventDefault();
+  });
+  deleteDialog.addEventListener('close', () => {
+    deleteDialog.returnValue = '';
+  });
+
+  const editForm = editDialog.querySelector<HTMLFormElement>('[data-edit-form]')!;
+  const editFirstInput = editDialog.querySelector<HTMLInputElement>('[data-edit-first]')!;
+  const editLastInput = editDialog.querySelector<HTMLInputElement>('[data-edit-last]')!;
+  const editMessageInput = editDialog.querySelector<HTMLTextAreaElement>('[data-edit-message]')!;
+  const editMessageCount = editDialog.querySelector<HTMLElement>('[data-edit-message-count]')!;
+  const editFileInput = editDialog.querySelector<HTMLInputElement>('[data-edit-file]')!;
+  const editFileLabel = editDialog.querySelector<HTMLElement>('[data-edit-file-label]')!;
+  const editStatusEl = editDialog.querySelector<HTMLElement>('[data-edit-status]')!;
+  const editErrorEl = editDialog.querySelector<HTMLElement>('[data-edit-error]')!;
+  const editSubmitBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-submit]')!;
+  const editCancelBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-cancel]')!;
+  const editCloseBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-close]')!;
+
+  const deleteErrorEl = deleteDialog.querySelector<HTMLElement>('[data-delete-error]')!;
+  const deleteCancelBtn = deleteDialog.querySelector<HTMLButtonElement>('[data-delete-cancel]')!;
+  const deleteCloseBtn = deleteDialog.querySelector<HTMLButtonElement>('[data-delete-close]')!;
+  const deleteConfirmBtn = deleteDialog.querySelector<HTMLButtonElement>('[data-delete-confirm]')!;
+
+  const syncEditCount = () => {
+    editMessageCount.textContent = `${editMessageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
+  };
+  editMessageInput.addEventListener('input', syncEditCount);
+
+  editFileInput.addEventListener('change', () => {
+    const picked = editFileInput.files?.[0] ?? null;
+    if (!picked) return;
+    if (editReplacementPreview) URL.revokeObjectURL(editReplacementPreview);
+    editReplacementFile = picked;
+    editReplacementPreview = URL.createObjectURL(picked);
+    editFileLabel.textContent = `Nueva foto: ${picked.name}`;
+    editFileInput.value = '';
+  });
+
+  const openEditModal = (photo: GuestPhotoItem) => {
+    editingPhoto = photo;
+    editReplacementFile = null;
+    editFirstInput.value = photo.firstName;
+    editLastInput.value = photo.lastName;
+    editMessageInput.value = photo.message ?? '';
+    editFileLabel.textContent = 'Mantener la foto actual o elegir otra';
+    editErrorEl.hidden = true;
+    editStatusEl.hidden = true;
+    syncEditCount();
+    if (!editDialog.open) {
+      editDialog.showModal();
+    }
+  };
+
+  const closeEditModal = () => {
+    if (isMutating) return;
+    editDialog.close();
+  };
+  editCancelBtn.addEventListener('click', closeEditModal);
+  editCloseBtn.addEventListener('click', closeEditModal);
+
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (isMutating || !editingPhoto) return;
+    editErrorEl.hidden = true;
+
+    const first = editFirstInput.value.trim();
+    const last = editLastInput.value.trim();
+    if (first.length < 2 || last.length < 2) {
+      editErrorEl.textContent = 'Escribe tu nombre y apellido (mínimo 2 letras cada uno).';
+      editErrorEl.hidden = false;
+      return;
+    }
+
+    isMutating = true;
+    editSubmitBtn.disabled = true;
+    editCancelBtn.disabled = true;
+    editCloseBtn.disabled = true;
+    editStatusEl.textContent = 'Guardando cambios...';
+    editStatusEl.hidden = false;
+
+    try {
+      const fd = new FormData();
+      fd.set('firstName', first);
+      fd.set('lastName', last);
+      fd.set('message', editMessageInput.value.trim());
+      if (editReplacementFile) {
+        const prepared = await prepareImageFile(editReplacementFile);
+        fd.append('photo', prepared, prepared.name);
+      }
+
+      const res = await fetch(`${apiUrl}/${encodeURIComponent(editingPhoto.id)}`, {
+        method: 'PATCH',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      const data = (await res.json().catch(() => ({}))) as PhotosApiResponse;
+      if (!res.ok) {
+        editErrorEl.textContent = data.error || 'No se pudieron guardar los cambios.';
+        editErrorEl.hidden = false;
+        editStatusEl.hidden = true;
+        return;
+      }
+
+      writeStored(STORAGE_FIRST_NAME, first);
+      writeStored(STORAGE_LAST_NAME, last);
+      if (Array.isArray(data.photos)) {
+        photos = data.photos;
+      }
+      editDialog.close();
+      renderStage();
+      if (feedbackEl) {
+        feedbackEl.textContent = 'Tarjeta actualizada (edición única completada).';
+        feedbackEl.hidden = false;
+      }
+    } catch {
+      editErrorEl.textContent = 'Error de conexión al guardar los cambios.';
+      editErrorEl.hidden = false;
+    } finally {
+      isMutating = false;
+      editSubmitBtn.disabled = false;
+      editCancelBtn.disabled = false;
+      editCloseBtn.disabled = false;
+      editStatusEl.hidden = true;
+    }
+  });
+
+  const openDeleteModal = (photo: GuestPhotoItem) => {
+    deletingPhoto = photo;
+    deleteErrorEl.hidden = true;
+    if (!deleteDialog.open) {
+      deleteDialog.showModal();
+    }
+  };
+  const closeDeleteModal = () => {
+    if (isMutating) return;
+    deleteDialog.close();
+  };
+  deleteCancelBtn.addEventListener('click', closeDeleteModal);
+  deleteCloseBtn.addEventListener('click', closeDeleteModal);
+
+  deleteConfirmBtn.addEventListener('click', async () => {
+    if (isMutating || !deletingPhoto) return;
+    deleteErrorEl.hidden = true;
+    isMutating = true;
+    deleteConfirmBtn.disabled = true;
+    deleteCancelBtn.disabled = true;
+    deleteCloseBtn.disabled = true;
+
+    try {
+      const res = await fetch(`${apiUrl}/${encodeURIComponent(deletingPhoto.id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const data = (await res.json().catch(() => ({}))) as PhotosApiResponse;
+      if (!res.ok) {
+        deleteErrorEl.textContent = data.error || 'No se pudo eliminar la fotografía.';
+        deleteErrorEl.hidden = false;
+        return;
+      }
+      if (Array.isArray(data.photos)) {
+        photos = data.photos;
+      } else {
+        photos = photos.filter((p) => p.id !== deletingPhoto!.id);
+      }
+      deleteDialog.close();
+      renderStage();
+      if (feedbackEl) {
+        feedbackEl.textContent = 'Fotografía eliminada del álbum.';
+        feedbackEl.hidden = false;
+      }
+    } catch {
+      deleteErrorEl.textContent = 'Error de conexión al eliminar la fotografía.';
+      deleteErrorEl.hidden = false;
+    } finally {
+      isMutating = false;
+      deleteConfirmBtn.disabled = false;
+      deleteCancelBtn.disabled = false;
+      deleteCloseBtn.disabled = false;
+    }
   });
 
   const form = dialog.querySelector<HTMLFormElement>('[data-upload-form]')!;
@@ -688,9 +990,9 @@ export function mountGuestPhotos(
       if (photos.length === 0) {
         countEl.textContent = 'Álbum abierto para los recuerdos de la noche.';
       } else if (photos.length === 1) {
-        countEl.textContent = '1 tarjeta compartida · Tócala para voltearla y leer las palabras.';
+        countEl.textContent = '1 tarjeta · Toca para voltear · Mantén presionada para ver la foto completa.';
       } else {
-        countEl.textContent = `${photos.length} tarjetas compartidas · Toca cualquiera para voltearla y leer las palabras.`;
+        countEl.textContent = `${photos.length} tarjetas · Toca para voltear · Mantén presionada para ver la foto completa.`;
       }
     }
 
@@ -774,7 +1076,7 @@ export function mountGuestPhotos(
     track.setAttribute('aria-label', 'Fotografías con Bettsy');
 
     const slides: HTMLElement[] = [];
-    const flipCards: HTMLButtonElement[] = [];
+    const flipCards: HTMLElement[] = [];
 
     photos.forEach((photo, index) => {
       const slide = document.createElement('article');
@@ -792,21 +1094,23 @@ export function mountGuestPhotos(
       const scene = document.createElement('div');
       scene.className = 'photo-flip-scene';
 
-      const card = document.createElement('button');
-      card.type = 'button';
+      const card = document.createElement('div');
       card.className = 'photo-flip-card';
       card.dataset.flipCard = '';
-      card.setAttribute('aria-pressed', 'false');
-      card.setAttribute(
+      card.dataset.photoId = photo.id;
+
+      // Front face: semantic button (tap -> flip 3D; hold >=420ms -> open full uncropped photo in lightbox)
+      const front = document.createElement('button');
+      front.type = 'button';
+      front.className = 'photo-flip-face photo-flip-front';
+      front.dataset.flipFront = '';
+      front.setAttribute('aria-expanded', 'false');
+      front.setAttribute(
         'aria-label',
         hasMessage
-          ? `Voltear tarjeta de ${fullName} para leer las palabras`
-          : `Voltear tarjeta de ${fullName}`,
+          ? `Voltear tarjeta de ${fullName} para leer las palabras, o mantén presionado para ampliar la foto`
+          : `Voltear tarjeta de ${fullName}, o mantén presionado para ampliar la foto`,
       );
-
-      // Front face: photograph + author + subtle flip hint
-      const front = document.createElement('span');
-      front.className = 'photo-flip-face photo-flip-front';
 
       const frame = document.createElement('span');
       frame.className = 'photos-card-frame';
@@ -815,6 +1119,7 @@ export function mountGuestPhotos(
       img.src = photo.url;
       img.alt = `Foto con Bettsy compartida por ${fullName}`;
       img.className = 'photos-card-img';
+      img.draggable = false;
       img.loading = index < 4 ? 'eager' : 'lazy';
       img.decoding = 'async';
       if (photo.width) img.width = photo.width;
@@ -845,33 +1150,33 @@ export function mountGuestPhotos(
 
       front.append(frame, meta);
 
-      // Back face: editorial dedication card revealed on flip
-      const back = document.createElement('span');
+      // Back face: editorial dedication card + optional owner Edit (1x) / Delete controls
+      const back = document.createElement('div');
       back.className = 'photo-flip-face photo-flip-back';
       back.dataset.flipBack = '';
 
-      const backTop = document.createElement('span');
+      const backTop = document.createElement('div');
       backTop.className = 'flip-back-top';
       backTop.innerHTML =
         '<span>Para Bettsy</span><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>';
 
-      const backBody = document.createElement('span');
+      const backBody = document.createElement('div');
       backBody.className = 'flip-back-body';
       if (hasMessage) {
-        const quote = document.createElement('span');
+        const quote = document.createElement('p');
         quote.className = 'flip-back-quote';
         quote.dataset.flipMessage = '';
         quote.textContent = `“${cleanMessage}”`;
         backBody.appendChild(quote);
       } else {
-        const emptyMsg = document.createElement('span');
+        const emptyMsg = document.createElement('p');
         emptyMsg.className = 'flip-back-empty';
         emptyMsg.dataset.flipMessage = '';
         emptyMsg.textContent = `Recuerdo compartido por ${fullName}.`;
         backBody.appendChild(emptyMsg);
       }
 
-      const backFoot = document.createElement('span');
+      const backFoot = document.createElement('div');
       backFoot.className = 'flip-back-foot';
       const backAuthor = document.createElement('span');
       backAuthor.className = 'flip-back-author';
@@ -880,13 +1185,50 @@ export function mountGuestPhotos(
       if (dateStr) {
         const backDate = document.createElement('span');
         backDate.className = 'flip-back-date';
-        backDate.textContent = dateStr;
+        backDate.textContent = photo.edited ? `${dateStr} · editada` : dateStr;
         backFoot.appendChild(backDate);
       }
-      const backHint = document.createElement('span');
-      backHint.className = 'flip-back-hint';
-      backHint.textContent = 'Toca para volver a la foto';
-      backFoot.appendChild(backHint);
+
+      if (photo.canEdit || photo.canDelete) {
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'flip-back-actions';
+
+        if (photo.canEdit) {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'flip-action-btn';
+          editBtn.dataset.photoEdit = photo.id;
+          editBtn.innerHTML =
+            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Editar (1)</span>';
+          editBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openEditModal(photo);
+          });
+          actionsRow.appendChild(editBtn);
+        }
+
+        if (photo.canDelete) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'flip-action-btn flip-action-danger';
+          delBtn.dataset.photoDelete = photo.id;
+          delBtn.innerHTML =
+            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg><span>Eliminar</span>';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDeleteModal(photo);
+          });
+          actionsRow.appendChild(delBtn);
+        }
+        backFoot.appendChild(actionsRow);
+      }
+
+      const returnBtn = document.createElement('button');
+      returnBtn.type = 'button';
+      returnBtn.className = 'flip-back-return';
+      returnBtn.dataset.flipReturn = '';
+      returnBtn.textContent = 'Volver a la foto';
+      backFoot.appendChild(returnBtn);
 
       back.append(backTop, backBody, backFoot);
 
@@ -896,6 +1238,92 @@ export function mountGuestPhotos(
       track.appendChild(slide);
       slides.push(slide);
       flipCards.push(card);
+
+      // Press-and-hold on front opens full uncropped lightbox photo; short tap flips 3D card
+      let holdTimer: number | null = null;
+      let startX = 0;
+      let startY = 0;
+      let longPressFired = false;
+
+      const cancelHold = () => {
+        if (holdTimer !== null) {
+          window.clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        front.classList.remove('is-holding');
+      };
+
+      const openFullPhoto = () => {
+        lightbox?.openImage({
+          src: photo.url,
+          alt: `Foto con Bettsy compartida por ${fullName}`,
+          title: fullName,
+          message: photo.message,
+          caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
+          width: photo.width,
+          height: photo.height,
+          deferLightDismiss: true,
+        });
+      };
+
+      front.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      front.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (card.classList.contains('is-flipped')) return;
+        longPressFired = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        cancelHold();
+        front.classList.add('is-holding');
+        holdTimer = window.setTimeout(() => {
+          holdTimer = null;
+          longPressFired = true;
+          front.classList.remove('is-holding');
+          if (typeof navigator.vibrate === 'function') {
+            navigator.vibrate(14);
+          }
+          openFullPhoto();
+        }, LONG_PRESS_MS);
+      });
+
+      front.addEventListener('pointermove', (e) => {
+        if (holdTimer === null) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > LONG_PRESS_MOVE_PX) {
+          cancelHold();
+        }
+      });
+
+      front.addEventListener('pointerup', cancelHold);
+      front.addEventListener('pointercancel', cancelHold);
+      front.addEventListener('pointerleave', cancelHold);
+
+      const setFlipped = (nextState: boolean) => {
+        card.classList.toggle('is-flipped', nextState);
+        front.setAttribute('aria-expanded', nextState ? 'true' : 'false');
+        if (nextState) {
+          stopAutoplay();
+        } else if (!anyCardFlipped()) {
+          startAutoplay();
+        }
+      };
+
+      front.addEventListener('click', (e) => {
+        if (longPressFired) {
+          e.preventDefault();
+          longPressFired = false;
+          return;
+        }
+        setFlipped(true);
+      });
+
+      back.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-photo-edit], [data-photo-delete]')) return;
+        setFlipped(false);
+      });
     });
 
     const liveStatus = document.createElement('p');
@@ -945,18 +1373,6 @@ export function mountGuestPhotos(
     let interactionPaused = false;
 
     const anyCardFlipped = () => flipCards.some((c) => c.classList.contains('is-flipped'));
-
-    flipCards.forEach((card) => {
-      card.addEventListener('click', () => {
-        const flipped = card.classList.toggle('is-flipped');
-        card.setAttribute('aria-pressed', flipped ? 'true' : 'false');
-        if (flipped) {
-          stopAutoplay();
-        } else if (!anyCardFlipped()) {
-          startAutoplay();
-        }
-      });
-    });
 
     const slideCenterDelta = (slide: HTMLElement): number => {
       const trackRect = track.getBoundingClientRect();

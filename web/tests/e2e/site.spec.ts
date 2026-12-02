@@ -25,6 +25,9 @@ interface MockPhotoItem {
   width: number;
   height: number;
   uploadedAt: string;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  edited?: boolean;
 }
 
 async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]; unlocked: boolean }> {
@@ -70,6 +73,8 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           width: 480,
           height: 640,
           uploadedAt: now,
+          canEdit: true,
+          canDelete: true,
         },
         {
           id: `mock-${state.photos.length + 2}`,
@@ -80,6 +85,8 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           width: 480,
           height: 640,
           uploadedAt: now,
+          canEdit: true,
+          canDelete: true,
         },
       ];
       state.photos = [...added, ...state.photos];
@@ -103,6 +110,39 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       contentType: 'application/json',
       body: JSON.stringify({ unlocked: false }),
     });
+  });
+  await page.route('**/api/photos/*', async (routeReq) => {
+    const reqUrl = routeReq.request().url();
+    if (reqUrl.endsWith('/lock')) {
+      await routeReq.continue();
+      return;
+    }
+    const id = reqUrl.split('/').pop()!;
+    const method = routeReq.request().method();
+    if (method === 'PATCH') {
+      const target = state.photos.find((p) => p.id === id);
+      if (target) {
+        target.message = 'Frase editada una vez';
+        target.canEdit = false;
+        target.edited = true;
+      }
+      await routeReq.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ photo: target, photos: state.photos }),
+      });
+      return;
+    }
+    if (method === 'DELETE') {
+      state.photos = state.photos.filter((p) => p.id !== id);
+      await routeReq.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ deletedId: id, photos: state.photos }),
+      });
+      return;
+    }
+    await routeReq.continue();
   });
   await page.route('**/uploads/*.jpg', async (routeReq) => {
     await routeReq.fulfill({
@@ -308,7 +348,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
 
   await expect(page.locator('.photos-empty')).toBeVisible();
   await page.locator('[data-photos-open-empty]').click();
-  const uploadDialog = page.locator('dialog.upload-dialog');
+  const uploadDialog = page.locator('dialog[aria-labelledby="upload-dialog-title"]');
   await expect(uploadDialog).toBeVisible();
 
   await page.locator('[data-upload-first]').fill('Camila');
@@ -332,20 +372,53 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
 
   // Clicking the card flips it in place (3D flip card) to reveal the guest's words, without opening the lightbox
   const firstCard = page.locator('[data-flip-card]').first();
-  await expect(firstCard).toHaveAttribute('aria-pressed', 'false');
-  await firstCard.click();
-  await expect(firstCard).toHaveAttribute('aria-pressed', 'true');
+  const firstFront = firstCard.locator('[data-flip-front]');
+  await expect(firstFront).toHaveAttribute('aria-expanded', 'false');
+  await firstFront.click();
+  await expect(firstFront).toHaveAttribute('aria-expanded', 'true');
   await expect(firstCard).toHaveClass(/is-flipped/);
   await expect(firstCard.locator('[data-flip-message]')).toContainText('noche inolvidable');
   await expect(dialog).toBeHidden();
 
-  // Clicking again flips it back to the photo
-  await firstCard.click();
-  await expect(firstCard).toHaveAttribute('aria-pressed', 'false');
+  // Single-use Edit on own flipped card updates words and removes Edit button afterwards
+  await firstCard.locator('[data-photo-edit]').click();
+  const editDlg = page.locator('dialog[aria-labelledby="edit-photo-title"]');
+  await expect(editDlg).toBeVisible();
+  await editDlg.locator('[data-edit-message]').fill('Frase editada una vez');
+  await editDlg.locator('[data-edit-submit]').click();
+  await expect(editDlg).toBeHidden();
+
+  const updatedFirstCard = page.locator('[data-flip-card]').first();
+  await updatedFirstCard.locator('[data-flip-front]').click();
+  await expect(updatedFirstCard.locator('[data-flip-message]')).toContainText('Frase editada una vez');
+  await expect(updatedFirstCard.locator('[data-photo-edit]')).toHaveCount(0);
+
+  // Flip back to front and verify press-and-hold (>=420ms) enlarges the full photo in the lightbox
+  await updatedFirstCard.locator('[data-flip-return]').click();
+  await expect(updatedFirstCard).not.toHaveClass(/is-flipped/);
+  await page.waitForTimeout(550);
+  const frontBox = await updatedFirstCard.locator('[data-flip-front]').boundingBox();
+  expect(frontBox).toBeTruthy();
+  await page.mouse.move(frontBox!.x + frontBox!.width / 2, frontBox!.y + frontBox!.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(520);
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await dialog.locator('.lightbox-close').click();
+  await expect(dialog).toBeHidden();
+
+  // Delete one own photo via confirmation dialog -> count drops from 2 to 1
+  await updatedFirstCard.locator('[data-flip-front]').click();
+  await updatedFirstCard.locator('[data-photo-delete]').click();
+  const deleteDlg = page.locator('dialog.confirm-delete-dialog');
+  await expect(deleteDlg).toBeVisible();
+  await deleteDlg.locator('[data-delete-confirm]').click();
+  await expect(deleteDlg).toBeHidden();
+  await expect(page.locator('.photos-slide')).toHaveCount(1);
 
   // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(page.locator('.photos-slide')).toHaveCount(2);
+  await expect(page.locator('.photos-slide')).toHaveCount(1);
   await page.locator('[data-photos-open-header]').click();
   await expect(uploadDialog).toBeVisible();
   await expect(page.locator('[data-upload-first]')).toHaveValue('Camila');

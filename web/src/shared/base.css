@@ -1101,6 +1101,11 @@ progress.quiz-progress::-moz-progress-bar {
   transform: rotateY(180deg);
 }
 
+.photo-flip-card:not(.is-flipped) .photo-flip-back,
+.photo-flip-card.is-flipped .photo-flip-front {
+  pointer-events: none;
+}
+
 .photo-flip-face {
   display: grid;
   border: 1px solid var(--rule);
@@ -1117,19 +1122,32 @@ progress.quiz-progress::-moz-progress-bar {
 }
 
 .photo-flip-front {
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
   gap: 0.48rem;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: border-color 180ms ease, transform 160ms ease-out;
+}
+
+.photo-flip-front.is-holding {
+  transform: scale(0.97);
+  border-color: var(--accent, #e3c3ad);
 }
 
 .photo-flip-back {
   position: absolute;
   inset: 0;
+  cursor: pointer;
   transform: rotateY(180deg);
-  padding: 1rem 0.95rem 0.85rem;
+  padding: 0.85rem 0.85rem 0.72rem;
   background: linear-gradient(160deg, rgba(84, 20, 31, 0.56) 0%, #1b0d10 72%);
   border-color: rgba(227, 195, 173, 0.36);
   grid-template-rows: auto 1fr auto;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.5rem;
   overflow: hidden;
 }
 
@@ -1222,11 +1240,85 @@ progress.quiz-progress::-moz-progress-bar {
   font-variant-numeric: tabular-nums;
 }
 
-.flip-back-hint {
-  margin-top: 0.2rem;
+.flip-back-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.38rem;
+  margin-top: 0.35rem;
+}
+
+.flip-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 195, 173, 0.36);
+  background: rgba(20, 11, 13, 0.72);
+  color: var(--accent, #e3c3ad);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.flip-action-btn:hover {
+  background: var(--accent, #e3c3ad);
+  color: var(--bg, #140b0d);
+  border-color: var(--accent, #e3c3ad);
+}
+
+.flip-action-danger {
+  border-color: rgba(223, 119, 119, 0.45);
+  color: #f09595;
+}
+
+.flip-action-danger:hover {
+  background: #b93846;
+  border-color: #b93846;
+  color: #fff;
+}
+
+.flip-back-return {
+  margin-top: 0.22rem;
+  border: 0;
+  background: transparent;
+  padding: 0.12rem 0.25rem;
   font-size: 0.68rem;
   color: var(--ink-muted, #cdb7ac);
-  opacity: 0.78;
+  opacity: 0.8;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.flip-back-return:hover {
+  color: var(--accent, #e3c3ad);
+  opacity: 1;
+}
+
+.confirm-delete-dialog {
+  width: min(92vw, 400px);
+}
+
+.delete-dialog-copy {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.bx-pill-btn-danger {
+  background: #9f2d3a;
+  border-color: #c24250;
+  color: #fff;
+}
+
+.bx-pill-btn-danger:hover {
+  background: #bd3746;
+  border-color: #df5866;
+  color: #fff;
 }
 
 .photos-card-frame {
