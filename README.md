@@ -26,7 +26,7 @@ bettsy/
 │   └── src/                    # Módulos compartidos (quiz, RSVP WhatsApp, .ics, lightbox, countdown)
 ├── server/                     # Go 1.22 (stdlib): servidor HTTP estático + /healthz + /api/event + gzip + CSP
 ├── scripts/                    # Bash: dev.sh y check.sh
-├── .github/workflows/          # CI (Python + Web + Go + Playwright) y Deploy automático a GitHub Pages
+├── docs/github-workflows/      # Plantillas CI (Python + Web + Go + Playwright) y Pages (mover a .github/workflows/ para activar)
 ├── Dockerfile                  # Build multi-stage (Node -> Go -> distroless)
 ├── docker-compose.yml          # Despliegue local o en servidor con healthcheck nativo
 └── Makefile                    # Comandos unificados
@@ -91,4 +91,4 @@ Puedes cambiar el puerto expuesto con `PORT=8085 docker compose up -d --build`. 
 
 1. Crea un repositorio en GitHub y sube la rama `main`.
 2. En **Settings → Pages → Source**, selecciona **GitHub Actions**.
-3. Cada push a `main` ejecuta `.github/workflows/pages.yml`, que compila con `BASE_PATH=/<nombre-del-repo>/` y `SITE_URL=https://<usuario>.github.io` (para que la vista previa de WhatsApp muestre la foto correctamente) y publica `web/dist/`.
+3. Copia `docs/github-workflows/pages.yml` (y `ci.yml` si deseas CI) a `.github/workflows/` desde GitHub o con un token con permiso `workflow` para publicar `web/dist/` con `BASE_PATH=/<nombre-del-repo>/`.
