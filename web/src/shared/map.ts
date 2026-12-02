@@ -1,6 +1,5 @@
-const HIBERNATE_DELAY_MS = 15_000;
-const STALE_HIDDEN_MS = 4_000;
-const STALE_OFFSCREEN_MS = 10_000;
+const HIDDEN_HIBERNATE_MS = 20_000;
+const STALE_HIDDEN_MS = 6_000;
 
 export function mountMapWidgets(): void {
   const widgets = document.querySelectorAll<HTMLElement>('[data-map-widget]');
@@ -14,8 +13,6 @@ export function mountMapWidgets(): void {
 
     let hibernated = false;
     let hiddenSince: number | null = null;
-    let offscreenSince: number | null = null;
-    let inViewport = true;
     let hibernateTimer: number | null = null;
 
     const clearHibernateTimer = () => {
@@ -25,12 +22,14 @@ export function mountMapWidgets(): void {
       }
     };
 
-    // Replace the <iframe> node so Chromium spawns a fresh OOPIF even if Android evicted the old process
+    // Replace the <iframe> cleanly only when returning from background/bfcache/offline or manual reload
+    // (avoiding WebGL destroy/recreate churn during normal scrolling on mobile GPUs)
     const recreateFrame = () => {
       clearHibernateTimer();
       const fresh = document.createElement('iframe');
       fresh.className = currentFrame!.className;
       fresh.title = currentFrame!.title;
+      fresh.loading = 'lazy';
       fresh.allowFullscreen = true;
       fresh.referrerPolicy = 'strict-origin-when-cross-origin';
       fresh.dataset.googleMap = '';
@@ -41,69 +40,36 @@ export function mountMapWidgets(): void {
       hibernated = false;
     };
 
-    const hibernateFrame = () => {
-      if (hibernated || !currentFrame) return;
-      currentFrame.src = 'about:blank';
-      hibernated = true;
-    };
-
-    const scheduleHibernate = () => {
-      clearHibernateTimer();
-      hibernateTimer = window.setTimeout(() => {
-        if (document.hidden || !inViewport) {
-          hibernateFrame();
-        }
-      }, HIBERNATE_DELAY_MS);
-    };
-
-    // 1) Viewport tracking: free background WebGL RAM when scrolled far away and revive cleanly before re-entry
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            inViewport = entry.isIntersecting;
-            if (!inViewport) {
-              if (offscreenSince === null) offscreenSince = Date.now();
-              scheduleHibernate();
-            } else {
-              clearHibernateTimer();
-              const awayMs = offscreenSince !== null ? Date.now() - offscreenSince : 0;
-              offscreenSince = null;
-              if (!document.hidden && (hibernated || awayMs >= STALE_OFFSCREEN_MS)) {
-                recreateFrame();
-              }
-            }
-          }
-        },
-        { rootMargin: '650px 0px' },
-      );
-      io.observe(shell);
-    }
-
-    // 2) Tab / app switch recovery on Android & iOS
+    // Tab / app switch recovery on Android & iOS
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         hiddenSince = Date.now();
-        scheduleHibernate();
+        clearHibernateTimer();
+        hibernateTimer = window.setTimeout(() => {
+          if (document.hidden && !hibernated && currentFrame) {
+            currentFrame.src = 'about:blank';
+            hibernated = true;
+          }
+        }, HIDDEN_HIBERNATE_MS);
       } else {
         clearHibernateTimer();
         const hiddenMs = hiddenSince !== null ? Date.now() - hiddenSince : 0;
         hiddenSince = null;
-        if (inViewport && (hibernated || hiddenMs >= STALE_HIDDEN_MS)) {
+        if (hibernated || hiddenMs >= STALE_HIDDEN_MS) {
           recreateFrame();
         }
       }
     });
 
-    // 3) BFCache & network reconnect recovery
+    // BFCache & network reconnect recovery
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted && inViewport) {
+      if (e.persisted) {
         recreateFrame();
       }
     });
 
     window.addEventListener('online', () => {
-      if (inViewport && !document.hidden) {
+      if (!document.hidden) {
         recreateFrame();
       }
     });

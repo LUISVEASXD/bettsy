@@ -85,7 +85,7 @@ func makeTestPNG(t *testing.T, w, h int) []byte {
 
 func buildPhotoUploadReq(
 	t *testing.T,
-	firstName, lastName, pin string,
+	firstName, lastName, pin, message string,
 	files map[string][]byte,
 	cookies []*http.Cookie,
 	remoteIP string,
@@ -101,6 +101,9 @@ func buildPhotoUploadReq(
 	}
 	if pin != "" {
 		_ = mw.WriteField("pin", pin)
+	}
+	if message != "" {
+		_ = mw.WriteField("message", message)
 	}
 	for name, data := range files {
 		part, err := mw.CreateFormFile("photos", name)
@@ -351,7 +354,7 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 	pngBytes := makeTestPNG(t, 48, 64)
 
 	// 2) Wrong PIN rejected (401)
-	badPinReq := buildPhotoUploadReq(t, "Camila", "Torres", "9999", map[string][]byte{"a.png": pngBytes}, nil, "203.0.113.20")
+	badPinReq := buildPhotoUploadReq(t, "Camila", "Torres", "9999", "", map[string][]byte{"a.png": pngBytes}, nil, "203.0.113.20")
 	badPinRec := httptest.NewRecorder()
 	h.ServeHTTP(badPinRec, badPinReq)
 	if badPinRec.Code != http.StatusUnauthorized {
@@ -359,15 +362,15 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 	}
 
 	// 3) Fake image rejected (400)
-	fakeImgReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", map[string][]byte{"fake.jpg": []byte("not-an-image")}, nil, "203.0.113.20")
+	fakeImgReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "", map[string][]byte{"fake.jpg": []byte("not-an-image")}, nil, "203.0.113.20")
 	fakeImgRec := httptest.NewRecorder()
 	h.ServeHTTP(fakeImgRec, fakeImgReq)
 	if fakeImgRec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 on fake image, got %d: %s", fakeImgRec.Code, fakeImgRec.Body.String())
 	}
 
-	// 4) Valid multi-photo upload (2 images) with PIN -> 201 + persistent HttpOnly cookie
-	okReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", map[string][]byte{
+	// 4) Valid multi-photo upload (2 images) with PIN & optional message -> 201 + persistent HttpOnly cookie
+	okReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "¡Feliz cumple Bettsy!\nNos vemos en Santa Birra.", map[string][]byte{
 		"one.png": pngBytes,
 		"two.png": pngBytes,
 	}, nil, "203.0.113.21")
@@ -398,6 +401,9 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 	if !uploadResp.Unlocked || len(uploadResp.Added) != 2 || len(uploadResp.Photos) != 2 {
 		t.Fatalf("unexpected upload response: %+v", uploadResp)
 	}
+	if uploadResp.Added[0].Message != "¡Feliz cumple Bettsy! Nos vemos en Santa Birra." {
+		t.Fatalf("expected sanitized guest message, got %q", uploadResp.Added[0].Message)
+	}
 
 	// 5) Served JPEG image + path traversal blocked
 	imgReq := httptest.NewRequest(http.MethodGet, uploadResp.Added[0].URL, nil)
@@ -417,7 +423,7 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 	}
 
 	// 6) Follow-up upload WITHOUT pin field using only remembered cookie succeeds (201)
-	againReq := buildPhotoUploadReq(t, "Camila", "Torres", "", map[string][]byte{"three.png": pngBytes}, []*http.Cookie{pinCookie}, "203.0.113.21")
+	againReq := buildPhotoUploadReq(t, "Camila", "Torres", "", "", map[string][]byte{"three.png": pngBytes}, []*http.Cookie{pinCookie}, "203.0.113.21")
 	againRec := httptest.NewRecorder()
 	h.ServeHTTP(againRec, againReq)
 	if againRec.Code != http.StatusCreated {
@@ -435,14 +441,14 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 
 	// 8) PIN brute-force rate limit (6 failed attempts -> 7th returns 429)
 	for i := 0; i < 6; i++ {
-		r := buildPhotoUploadReq(t, "Test", "User", "0000", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
+		r := buildPhotoUploadReq(t, "Test", "User", "0000", "", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		if w.Code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d: expected 401, got %d", i+1, w.Code)
 		}
 	}
-	lockedReq := buildPhotoUploadReq(t, "Test", "User", "4242", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
+	lockedReq := buildPhotoUploadReq(t, "Test", "User", "4242", "", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
 	lockedRec := httptest.NewRecorder()
 	h.ServeHTTP(lockedRec, lockedReq)
 	if lockedRec.Code != http.StatusTooManyRequests {

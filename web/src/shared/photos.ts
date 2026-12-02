@@ -4,6 +4,7 @@ export interface GuestPhotoItem {
   id: string;
   firstName: string;
   lastName: string;
+  message?: string;
   url: string;
   width: number;
   height: number;
@@ -22,6 +23,8 @@ const STORAGE_FIRST_NAME = 'bettsy_album_first_name_v1';
 const STORAGE_LAST_NAME = 'bettsy_album_last_name_v1';
 const MAX_FILES_PER_UPLOAD = 8;
 const MAX_IMAGE_DIMENSION = 1920;
+const MAX_MESSAGE_LENGTH = 280;
+const AUTOPLAY_INTERVAL_MS = 4200;
 
 interface SelectedPhoto {
   id: string;
@@ -208,6 +211,7 @@ export function mountGuestPhotos(
   let uploadEnabled = true;
   let isUploading = false;
   let selected: SelectedPhoto[] = [];
+  let cleanupCarousel: (() => void) | null = null;
 
   // Build native <dialog closedby="any"> upload modal once
   const dialog = document.createElement('dialog');
@@ -318,6 +322,22 @@ export function mountGuestPhotos(
         </div>
 
         <div class="upload-field">
+          <div class="upload-label-row">
+            <label class="rsvp-field-label" for="guest-photo-message">Palabras o recuerdo (opcional)</label>
+            <span class="upload-char-count" data-message-count>0 / ${MAX_MESSAGE_LENGTH}</span>
+          </div>
+          <textarea
+            id="guest-photo-message"
+            name="message"
+            rows="2"
+            maxlength="${MAX_MESSAGE_LENGTH}"
+            class="upload-input upload-textarea"
+            placeholder="Ej. Feliz cumple Bettsy, ¡este día estuvo increíble!"
+            data-upload-message
+          ></textarea>
+        </div>
+
+        <div class="upload-field">
           <span class="rsvp-field-label">Fotografías (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
           <label class="upload-dropzone" data-upload-dropzone>
             <input
@@ -370,6 +390,8 @@ export function mountGuestPhotos(
   const pinRemembered = dialog.querySelector<HTMLElement>('[data-pin-remembered]')!;
   const pinToggle = dialog.querySelector<HTMLButtonElement>('[data-pin-toggle]')!;
   const pinForgetBtn = dialog.querySelector<HTMLButtonElement>('[data-pin-forget]')!;
+  const messageInput = dialog.querySelector<HTMLTextAreaElement>('[data-upload-message]')!;
+  const messageCount = dialog.querySelector<HTMLElement>('[data-message-count]')!;
   const fileInput = dialog.querySelector<HTMLInputElement>('[data-upload-files]')!;
   const dropzone = dialog.querySelector<HTMLElement>('[data-upload-dropzone]')!;
   const previewGrid = dialog.querySelector<HTMLElement>('[data-upload-previews]')!;
@@ -387,6 +409,12 @@ export function mountGuestPhotos(
 
   firstInput.addEventListener('input', () => writeStored(STORAGE_FIRST_NAME, firstInput.value));
   lastInput.addEventListener('input', () => writeStored(STORAGE_LAST_NAME, lastInput.value));
+
+  const syncMessageCount = () => {
+    messageCount.textContent = `${messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
+  };
+  messageInput.addEventListener('input', syncMessageCount);
+  syncMessageCount();
 
   pinToggle.addEventListener('click', () => {
     const show = pinInput.type === 'password';
@@ -542,6 +570,7 @@ export function mountGuestPhotos(
     firstInput.readOnly = busy;
     lastInput.readOnly = busy;
     pinInput.readOnly = busy;
+    messageInput.readOnly = busy;
     if (message) {
       statusEl.textContent = message;
       statusEl.hidden = false;
@@ -588,6 +617,10 @@ export function mountGuestPhotos(
       const fd = new FormData();
       fd.set('firstName', first);
       fd.set('lastName', last);
+      const cleanMsg = messageInput.value.trim();
+      if (cleanMsg) {
+        fd.set('message', cleanMsg);
+      }
       if (!unlocked) {
         fd.set('pin', pinInput.value.trim());
       }
@@ -620,6 +653,8 @@ export function mountGuestPhotos(
         photos = data.photos;
       }
       const addedCount = Array.isArray(data.added) ? data.added.length : preparedFiles.length;
+      messageInput.value = '';
+      syncMessageCount();
       clearSelectedFiles();
       setUploadingState(false);
       syncPinUi();
@@ -640,15 +675,20 @@ export function mountGuestPhotos(
     }
   });
 
-  // Render empty state or accessible native scroll-snap carousel
+  // Render empty state or compact accessible scroll-snap carousel with gentle auto-advance
   const renderStage = () => {
+    if (cleanupCarousel) {
+      cleanupCarousel();
+      cleanupCarousel = null;
+    }
+
     if (countEl) {
       if (photos.length === 0) {
         countEl.textContent = 'Álbum abierto para los recuerdos de la noche.';
       } else if (photos.length === 1) {
-        countEl.textContent = '1 foto compartida · Toca para ampliar.';
+        countEl.textContent = '1 foto compartida · Toca la foto para verla en grande.';
       } else {
-        countEl.textContent = `${photos.length} fotos compartidas · Desliza o toca para ampliar.`;
+        countEl.textContent = `${photos.length} fotos compartidas · Toca cualquier foto para leer su dedicatoria.`;
       }
     }
 
@@ -663,7 +703,7 @@ export function mountGuestPhotos(
       empty.className = 'photos-empty';
       empty.innerHTML = `
         <div class="photos-empty-icon" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
             <circle cx="12" cy="13" r="4" />
           </svg>
@@ -698,8 +738,11 @@ export function mountGuestPhotos(
     carousel.setAttribute('aria-roledescription', 'carousel');
     carousel.setAttribute('aria-label', 'Carrusel de fotos con Bettsy');
 
+    const total = photos.length;
+
     const controls = document.createElement('div');
     controls.className = 'photos-controls';
+    controls.hidden = total <= 1;
 
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
@@ -707,7 +750,7 @@ export function mountGuestPhotos(
     prevBtn.dataset.direction = 'previous';
     prevBtn.setAttribute('aria-label', 'Foto anterior');
     prevBtn.innerHTML =
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
@@ -715,20 +758,19 @@ export function mountGuestPhotos(
     nextBtn.dataset.direction = 'next';
     nextBtn.setAttribute('aria-label', 'Siguiente foto');
     nextBtn.innerHTML =
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
 
     controls.append(prevBtn, nextBtn);
 
     const track = document.createElement('div');
     track.className = 'photos-track';
-    if (photos.length <= 2) {
+    if (total <= 3) {
       track.classList.add('is-few');
     }
     track.tabIndex = 0;
     track.setAttribute('role', 'group');
     track.setAttribute('aria-label', 'Fotografías con Bettsy');
 
-    const total = photos.length;
     const slides: HTMLElement[] = [];
 
     photos.forEach((photo, index) => {
@@ -741,11 +783,17 @@ export function mountGuestPhotos(
 
       const fullName = `${photo.firstName} ${photo.lastName}`.trim();
       const dateStr = formatPhotoDate(photo.uploadedAt);
+      const hasMessage = Boolean(photo.message && photo.message.trim().length > 0);
 
       const trigger = document.createElement('button');
       trigger.type = 'button';
       trigger.className = 'photo-trigger photos-card';
-      trigger.setAttribute('aria-label', `Ampliar foto compartida por ${fullName}`);
+      trigger.setAttribute(
+        'aria-label',
+        hasMessage
+          ? `Ampliar foto y leer palabras de ${fullName}`
+          : `Ampliar foto compartida por ${fullName}`,
+      );
 
       const frame = document.createElement('span');
       frame.className = 'photos-card-frame';
@@ -754,11 +802,20 @@ export function mountGuestPhotos(
       img.src = photo.url;
       img.alt = `Foto con Bettsy compartida por ${fullName}`;
       img.className = 'photos-card-img';
-      img.loading = index < 3 ? 'eager' : 'lazy';
+      img.loading = index < 4 ? 'eager' : 'lazy';
       img.decoding = 'async';
       if (photo.width) img.width = photo.width;
       if (photo.height) img.height = photo.height;
       frame.appendChild(img);
+
+      if (hasMessage) {
+        const badge = document.createElement('span');
+        badge.className = 'photos-card-note-pill';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.innerHTML =
+          '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg><span>Palabras</span>';
+        frame.appendChild(badge);
+      }
 
       const meta = document.createElement('span');
       meta.className = 'photos-card-meta';
@@ -780,6 +837,7 @@ export function mountGuestPhotos(
           src: photo.url,
           alt: `Foto con Bettsy compartida por ${fullName}`,
           title: fullName,
+          message: photo.message,
           caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
           width: photo.width,
           height: photo.height,
@@ -795,6 +853,10 @@ export function mountGuestPhotos(
     liveStatus.className = 'sr-only';
     liveStatus.setAttribute('role', 'status');
     liveStatus.setAttribute('aria-live', 'polite');
+
+    const footerBar = document.createElement('div');
+    footerBar.className = 'photos-footer-bar';
+    footerBar.hidden = total <= 1;
 
     const markersNav = document.createElement('nav');
     markersNav.className = 'photos-markers';
@@ -813,16 +875,25 @@ export function mountGuestPhotos(
       return dot;
     });
 
-    carousel.append(controls, track, liveStatus, markersNav);
+    const autoplayBtn = document.createElement('button');
+    autoplayBtn.type = 'button';
+    autoplayBtn.className = 'photos-autoplay-btn';
+    autoplayBtn.dataset.carouselAutoplay = '';
+
+    footerBar.append(markersNav, autoplayBtn);
+    carousel.append(controls, track, liveStatus, footerBar);
     stageEl.appendChild(carousel);
 
-    // Carousel behavior: measured track.scrollBy, live rAF markers, settled-scroll status & focus redirect
+    // Carousel behavior: measured track.scrollBy, live rAF markers, settled-scroll status & gentle autoplay
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let activeMarkerIndex = 0;
     let settledIndex = 0;
     let pendingTarget: number | null = null;
     let rafId: number | null = null;
     let fallbackTimer: number | null = null;
+    let autoplayTimer: number | null = null;
+    let userPaused = reducedMotion();
+    let interactionPaused = false;
 
     const slideCenterDelta = (slide: HTMLElement): number => {
       const trackRect = track.getBoundingClientRect();
@@ -856,28 +927,11 @@ export function mountGuestPhotos(
       });
     };
 
-    const syncButtons = (idx: number) => {
-      const prevDisabled = total <= 1 || idx <= 0;
-      const nextDisabled = total <= 1 || idx >= total - 1;
-      const prevHadFocus = document.activeElement === prevBtn;
-      const nextHadFocus = document.activeElement === nextBtn;
-
-      prevBtn.disabled = prevDisabled;
-      nextBtn.disabled = nextDisabled;
-
-      // Redirect focus when active control disables (WCAG keyboard continuity)
-      if (prevHadFocus && prevDisabled && !nextDisabled) {
-        nextBtn.focus();
-      } else if (nextHadFocus && nextDisabled && !prevDisabled) {
-        prevBtn.focus();
-      }
-    };
-
     const scrollToSlide = (targetIdx: number) => {
-      const clamped = Math.max(0, Math.min(total - 1, targetIdx));
-      pendingTarget = clamped;
-      setActiveMarker(clamped);
-      const delta = slideCenterDelta(slides[clamped]);
+      const wrapped = ((targetIdx % total) + total) % total;
+      pendingTarget = wrapped;
+      setActiveMarker(wrapped);
+      const delta = slideCenterDelta(slides[wrapped]);
       track.scrollBy({
         left: delta,
         behavior: reducedMotion() ? 'auto' : 'smooth',
@@ -888,7 +942,6 @@ export function mountGuestPhotos(
       const idx = nearestIndex();
       pendingTarget = null;
       setActiveMarker(idx);
-      syncButtons(idx);
       if (announce && idx !== settledIndex) {
         liveStatus.textContent = `Foto ${idx + 1} de ${total}`;
       }
@@ -927,9 +980,75 @@ export function mountGuestPhotos(
       track.addEventListener('scrollend', () => onSettled(true));
     }
 
-    // Initial silent sync
-    syncButtons(0);
+    const syncAutoplayButton = () => {
+      autoplayBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+      autoplayBtn.setAttribute(
+        'aria-label',
+        userPaused ? 'Reanudar movimiento automático' : 'Pausar movimiento automático',
+      );
+      autoplayBtn.title = userPaused ? 'Reanudar carrusel' : 'Pausar carrusel';
+      autoplayBtn.innerHTML = userPaused
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+        : '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
+    };
+
+    const stopAutoplay = () => {
+      if (autoplayTimer !== null) {
+        window.clearInterval(autoplayTimer);
+        autoplayTimer = null;
+      }
+    };
+
+    const startAutoplay = () => {
+      stopAutoplay();
+      if (total < 2 || userPaused || interactionPaused || document.hidden) return;
+      autoplayTimer = window.setInterval(() => {
+        if (document.hidden || document.querySelector('dialog[open]')) return;
+        const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+        scrollToSlide(baseIdx + 1);
+      }, AUTOPLAY_INTERVAL_MS);
+    };
+
+    autoplayBtn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      syncAutoplayButton();
+      if (userPaused) stopAutoplay();
+      else startAutoplay();
+    });
+
+    const onPauseEnter = () => {
+      interactionPaused = true;
+      stopAutoplay();
+    };
+    const onPauseLeave = () => {
+      interactionPaused = false;
+      startAutoplay();
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopAutoplay();
+      else startAutoplay();
+    };
+
+    carousel.addEventListener('pointerenter', onPauseEnter);
+    carousel.addEventListener('pointerleave', onPauseLeave);
+    carousel.addEventListener('focusin', onPauseEnter);
+    carousel.addEventListener('focusout', (e) => {
+      if (!carousel.contains(e.relatedTarget as Node | null)) {
+        onPauseLeave();
+      }
+    });
+    document.addEventListener('visibilitychange', onVisibility);
+
+    cleanupCarousel = () => {
+      stopAutoplay();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+
     setActiveMarker(0);
+    syncAutoplayButton();
+    startAutoplay();
   };
 
   // Initial empty render immediately (zero layout jump) and hydrate from /api/photos

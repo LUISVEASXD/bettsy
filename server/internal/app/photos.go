@@ -36,6 +36,7 @@ const (
 	maxStoredPhotos     = 500
 	maxImagePixels      = 36_000_000 // ~6000x6000 anti-decompression-bomb guard
 	maxNameRunes        = 40
+	maxMessageRunes     = 280
 )
 
 var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.jpg$`)
@@ -45,6 +46,7 @@ type GuestPhoto struct {
 	ID         string `json:"id"`
 	FirstName  string `json:"firstName"`
 	LastName   string `json:"lastName"`
+	Message    string `json:"message,omitempty"`
 	Filename   string `json:"-"`
 	URL        string `json:"url"`
 	Width      int    `json:"width"`
@@ -301,6 +303,32 @@ func sanitizeGuestName(raw string) (string, bool) {
 	return cleaned, true
 }
 
+func sanitizeGuestMessage(raw string) string {
+	if !utf8.ValidString(raw) {
+		return ""
+	}
+	var b strings.Builder
+	for _, r := range raw {
+		if r == utf8.RuneError {
+			continue
+		}
+		if r == '\n' || r == '\r' {
+			b.WriteRune(' ')
+			continue
+		}
+		if unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	cleaned := strings.Join(strings.Fields(b.String()), " ")
+	runes := []rune(cleaned)
+	if len(runes) > maxMessageRunes {
+		cleaned = strings.TrimSpace(string(runes[:maxMessageRunes]))
+	}
+	return cleaned
+}
+
 func slugifyASCII(s string) string {
 	replacer := strings.NewReplacer(
 		"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
@@ -421,6 +449,7 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
+	message := sanitizeGuestMessage(r.FormValue("message"))
 
 	unlockedByCookie := ps.hasValidPinCookie(r)
 	submittedPin := strings.TrimSpace(r.FormValue("pin"))
@@ -526,6 +555,7 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 				ID:         id,
 				FirstName:  firstName,
 				LastName:   lastName,
+				Message:    message,
 				Filename:   filename,
 				URL:        "/uploads/" + filename,
 				Width:      wPx,

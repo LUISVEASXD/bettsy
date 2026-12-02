@@ -53,12 +53,13 @@
                 <strong>{{event.venue}} · {{event.city}}</strong>
                 <span>{{event.dateLabel}} · {{event.timeLabel}}</span>
               </div>
-              <svg class="bx-globe-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <svg class="bx-globe-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.5" />
                 <ellipse cx="12" cy="12" rx="4.2" ry="9.5" />
                 <path d="M2.8 9h18.4M2.8 15h18.4" />
               </svg>
             </div>
+            <!--BETTSY_PR_BLOCK-->
           </div>
         </div>
       </section>
@@ -132,14 +133,13 @@
               </div>
             </div>
 
-            <!--BETTSY_PR_BLOCK-->
-
             <div class="map-shell bx-map" data-map-widget>
               <iframe
                 class="map-frame"
                 data-google-map
                 data-embed-src="{{event.mapEmbedUrl}}"
                 title="Ubicación de Santa Birra en Guayaquil"
+                loading="lazy"
                 allowfullscreen
                 referrerpolicy="strict-origin-when-cross-origin"
                 src="{{event.mapEmbedUrl}}"
@@ -194,7 +194,7 @@
       </section>
 
       <!-- Redesigned Interactive Quiz -->
-      <section class="bx-section bx-quiz-section gallery-reveal" id="quiz">
+      <section class="bx-section bx-quiz-section" id="quiz">
         <div class="bx-section-head bx-section-head-center">
           <h2 class="bx-section-title">
             <span>{{quiz.title}}</span>
@@ -208,7 +208,7 @@
       </section>
 
       <!-- Invitation RSVP paired with sofa-noche (la que está sentada) -->
-      <section class="bx-section bx-closing-section gallery-reveal" id="confirmar">
+      <section class="bx-section bx-closing-section" id="confirmar">
         <div class="bx-closing-grid" data-rsvp-root>
           <div class="bx-closing-left">
             <h2 class="bx-closing-title">
@@ -309,8 +309,8 @@
         </div>
       </section>
 
-      <!-- Guest Photos Carousel (placed last, starts empty until guests upload) -->
-      <section class="bx-section bx-photos-section gallery-reveal" id="fotos" data-photos-root>
+      <!-- Guest Photos Carousel (placed last, compact & auto-advancing) -->
+      <section class="bx-section bx-photos-section" id="fotos" data-photos-root>
         <div class="bx-section-head bx-photos-head">
           <div>
             <h2 class="bx-section-title">

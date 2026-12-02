@@ -20,6 +20,7 @@ interface MockPhotoItem {
   id: string;
   firstName: string;
   lastName: string;
+  message?: string;
   url: string;
   width: number;
   height: number;
@@ -58,11 +59,13 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       }
       state.unlocked = true;
       const now = new Date().toISOString();
+      const hasMsg = bodyStr.includes('noche inolvidable');
       const added: MockPhotoItem[] = [
         {
           id: `mock-${state.photos.length + 1}`,
           firstName: 'Camila',
           lastName: 'Torres',
+          message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
           url: `/uploads/mock-${state.photos.length + 1}.jpg`,
           width: 480,
           height: 640,
@@ -72,6 +75,7 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           id: `mock-${state.photos.length + 2}`,
           firstName: 'Camila',
           lastName: 'Torres',
+          message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
           url: `/uploads/mock-${state.photos.length + 2}.jpg`,
           width: 480,
           height: 640,
@@ -166,7 +170,9 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('Su mundo');
     expect(bodyText).not.toContain('Postales');
     expect(bodyText).not.toContain('5 de diciembre');
+    expect(bodyText).not.toContain('8:00 p. m.');
     expect(bodyText).toContain('Sábado 12 de diciembre');
+    expect(bodyText).toContain('10:00 p. m.');
     expect(bodyText).toContain('Fotos con Bettsy');
     expect(bodyText).toContain('El álbum espera su primera foto');
 
@@ -237,7 +243,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   const firstHref = await actionLinks.nth(0).getAttribute('href');
   const secondHref = await actionLinks.nth(1).getAttribute('href');
   expect(firstHref).toContain('calendar.google.com/calendar/render');
-  expect(firstHref).toContain('20261213T010000Z');
+  expect(firstHref).toContain('20261213T030000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
   // 1) Interactive Quiz Deck: answer all 5 questions (fecha answer 1 = Sábado 12 de diciembre)
@@ -270,10 +276,11 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   const decoded = decodeURIComponent(rsvpHref!.split('text=')[1]);
   expect(decoded).toContain('Camila Torres');
   expect(decoded).toContain('12 de diciembre');
+  expect(decoded).toContain('10:00 p. m.');
   expect(decoded).toContain('acompañante');
   expect(decoded).toContain('5/5');
 
-  // 3) Calendar .ics download (Dec 12 20:00 -05:00 = Dec 13 01:00 UTC)
+  // 3) Calendar .ics download (Dec 12 22:00 -05:00 = Dec 13 03:00 UTC)
   const downloadPromise = page.waitForEvent('download');
   await page.locator('[data-download-ics]').first().click();
   const download = await downloadPromise;
@@ -282,7 +289,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(path).toBeTruthy();
   const icsText = readFileSync(path!, 'utf-8');
   expect(icsText).toContain('BEGIN:VCALENDAR');
-  expect(icsText).toContain('DTSTART:20261213T010000Z');
+  expect(icsText).toContain('DTSTART:20261213T030000Z');
   expect(icsText).toContain('Santa Birra');
 
   // 4) Native <dialog> lightbox opens and closes
@@ -307,6 +314,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-upload-first]').fill('Camila');
   await page.locator('[data-upload-last]').fill('Torres');
   await page.locator('[data-upload-pin]').fill('4242');
+  await page.locator('[data-upload-message]').fill('¡Feliz cumple Bettsy, noche inolvidable!');
 
   const pngBuf = Buffer.from(TINY_PNG_BASE64, 'base64');
   await page.locator('[data-upload-files]').setInputFiles([
@@ -320,6 +328,14 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('.photos-carousel')).toBeVisible();
   await expect(page.locator('.photos-slide')).toHaveCount(2);
   await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
+  await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
+
+  // Clicking the uploaded photo opens lightbox with the guest's words displayed
+  await page.locator('.photos-card').first().click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[data-lightbox-message]')).toContainText('noche inolvidable');
+  await dialog.locator('.lightbox-close').click();
+  await expect(dialog).toBeHidden();
 
   // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered
   await page.reload({ waitUntil: 'networkidle' });

@@ -8,13 +8,13 @@
     "mapEmbedUrl": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3986.924!2d-79.9068944!3d-2.1717412!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x902d6d1240bf0acf%3A0x4620fd87b36d7e01!2sSanta%20Birra!5e0!3m2!1ses!2sec!4v1733100000000!5m2!1ses!2sec",
     "lat": -2.1717412,
     "lng": -79.9068944,
-    "startISO": "2026-12-12T20:00:00-05:00",
-    "endISO": "2026-12-13T02:00:00-05:00",
+    "startISO": "2026-12-12T22:00:00-05:00",
+    "endISO": "2026-12-13T04:00:00-05:00",
     "dateLabel": "Sábado 12 de diciembre",
-    "timeLabel": "8:00 p. m."
+    "timeLabel": "10:00 p. m."
   },
   "rsvp": {
-    "messageTemplate": "¡Hola Bettsy! Soy {nombre} y confirmo mi asistencia a tu cumple el sábado 12 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}"
+    "messageTemplate": "¡Hola Bettsy! Soy {nombre} y confirmo mi asistencia a tu cumple el sábado 12 de diciembre a las 10:00 p. m. en Santa Birra.{acompanante}{quiz}"
   },
   "article": {
     "headline": "Bettsy celebra un año más este 12 de diciembre en Santa Birra",
@@ -22,9 +22,9 @@
     "byline": "Edición especial · Guayaquil",
     "paragraphs": [
       "Desde un atardecer frente al mar en Salinas hasta una salida espontánea de noche en la ciudad, Bettsy siempre encuentra la manera de convertir cualquier plan en un buen recuerdo.",
-      "Este sábado 12 de diciembre nos vemos desde las 8:00 p. m. en Santa Birra para celebrar su cumpleaños como se merece: buena música, tragos y su gente favorita reunida en un solo lugar."
+      "Este sábado 12 de diciembre nos vemos desde las 10:00 p. m. en Santa Birra para celebrar su cumpleaños como se merece: buena música, tragos y su gente favorita reunida en un solo lugar."
     ],
-    "pullQuote": "Nos vemos este sábado 12 de diciembre a las 8:00 p. m. en Santa Birra."
+    "pullQuote": "Nos vemos este sábado 12 de diciembre a las 10:00 p. m. en Santa Birra."
   },
   "quiz": {
     "title": "¿Cuánto conoces a Bettsy?",
@@ -55,7 +55,7 @@
       },
       {
         "id": "lugar",
-        "prompt": "¿Dónde es la cita desde las 8:00 p. m.?",
+        "prompt": "¿Dónde es la cita desde las 10:00 p. m.?",
         "options": ["Malecón", "Las Peñas", "Santa Birra", "Urdesa Central"],
         "answer": 2
       },

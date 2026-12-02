@@ -25,6 +25,7 @@ export interface LightboxController {
     alt: string;
     title: string;
     caption: string;
+    message?: string;
     width?: number;
     height?: number;
   }): void;
@@ -53,6 +54,7 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
       </form>
       <figure class="lightbox-figure">
         <div class="lightbox-media" data-lightbox-media></div>
+        <blockquote class="lightbox-message" data-lightbox-message hidden></blockquote>
         <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
       </figure>
     </div>
@@ -61,6 +63,7 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
   enableClosedByFallback(dialog);
 
   const mediaHost = dialog.querySelector<HTMLElement>('[data-lightbox-media]')!;
+  const messageEl = dialog.querySelector<HTMLElement>('[data-lightbox-message]')!;
   const captionEl = dialog.querySelector<HTMLElement>('#lightbox-caption')!;
   const titleEl = dialog.querySelector<HTMLElement>('[data-lightbox-title]')!;
 
@@ -99,6 +102,8 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     mediaHost.appendChild(picture);
 
     titleEl.textContent = meta.caption.split('·')[0].trim();
+    messageEl.textContent = '';
+    messageEl.hidden = true;
     captionEl.textContent = meta.caption;
 
     if (!dialog.open) {
@@ -118,6 +123,14 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     mediaHost.appendChild(img);
 
     titleEl.textContent = opts.title;
+    const cleanMsg = opts.message?.trim() ?? '';
+    if (cleanMsg) {
+      messageEl.textContent = `“${cleanMsg}”`;
+      messageEl.hidden = false;
+    } else {
+      messageEl.textContent = '';
+      messageEl.hidden = true;
+    }
     captionEl.textContent = opts.caption;
 
     if (!dialog.open) {

@@ -1,6 +1,6 @@
 # Bettsy · Edición Especial de Cumpleaños
 
-Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 12 de diciembre de 2026, 8:00 p. m.** en **Santa Birra, Guayaquil**). Publica una única edición, **V2 Bordeaux (`/v2/`)**, y la raíz (`/`) redirige directamente a ella:
+Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 12 de diciembre de 2026, 10:00 p. m.** en **Santa Birra, Guayaquil**). Publica una única edición, **V2 Bordeaux (`/v2/`)**, y la raíz (`/`) redirige directamente a ella:
 
 - **V2 Bordeaux (`/v2/`)**: póster editorial burdeos y tonos nude con recorte transparente superpuesto al titular gigante `BETTSY`, datos directos y quiz interactivo.
 

@@ -30,46 +30,44 @@
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
 }
 
-/* Symmetric topbar */
+/* Minimal mobile topbar (single whisper-quiet row) & symmetric desktop topbar */
 .bx-topbar {
   position: relative;
   z-index: 20;
-  border-bottom: 1px solid var(--rule);
-  background: rgba(20, 11, 13, 0.94);
+  border-bottom: 1px solid rgba(227, 195, 173, 0.08);
+  background: rgba(26, 9, 13, 0.72);
 }
 
 .bx-topbar-inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 0.65rem 1.15rem;
+  padding: 0.42rem 0.9rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.5rem 1rem;
-  flex-wrap: wrap;
 }
 
 .bx-top-meta {
+  display: none;
   font-size: 0.78rem;
   letter-spacing: 0.05em;
   color: var(--ink-muted);
 }
 
 .bx-nav {
-  order: 3;
-  width: 100%;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid rgba(227, 195, 173, 0.1);
-  font-size: 0.82rem;
+  gap: 0.25rem 1.15rem;
+  font-size: 0.76rem;
   color: var(--ink-muted);
+  opacity: 0.88;
 }
 
 .bx-nav a {
   text-decoration: none;
+  padding-block: 0.15rem;
   transition: color 160ms ease;
 }
 
@@ -78,9 +76,7 @@
 }
 
 .bx-top-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
+  display: none;
 }
 
 .bx-switch {
@@ -131,11 +127,11 @@
   position: relative;
   max-width: 1320px;
   margin: 0 auto;
-  padding: clamp(1.2rem, 3vw, 2.4rem) 1.25rem clamp(2.1rem, 4vw, 3rem);
+  padding: clamp(0.45rem, 2.2vw, 2rem) 1rem clamp(1.75rem, 3.8vw, 2.75rem);
   display: grid;
   grid-template-columns: 1fr;
   justify-items: center;
-  gap: 1.35rem;
+  gap: 0.95rem;
 }
 
 .bx-giant-title {
@@ -144,7 +140,7 @@
   grid-row: 1;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(5.6rem, 26vw, 19.5rem);
+  font-size: clamp(5.4rem, 26vw, 19.5rem);
   line-height: 0.84;
   letter-spacing: -0.02em;
   text-transform: uppercase;
@@ -153,7 +149,7 @@
   user-select: none;
   z-index: 1;
   align-self: start;
-  padding-top: 0.04em;
+  padding-top: 0.03em;
   width: 100%;
 }
 
@@ -162,8 +158,8 @@
   grid-row: 1;
   position: relative;
   z-index: 2;
-  margin-top: clamp(2.1rem, 8.5vw, 4.4rem);
-  width: min(82vw, 370px);
+  margin-top: clamp(1.75rem, 7.6vw, 4.4rem);
+  width: min(86vw, 390px);
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -183,9 +179,8 @@
 .bx-cutout-img {
   width: 100%;
   height: auto;
-  max-height: min(64svh, 580px);
+  max-height: min(62svh, 580px);
   object-fit: contain;
-  filter: drop-shadow(0 18px 34px rgba(10, 3, 5, 0.72));
 }
 
 .bx-hero-left,
@@ -256,10 +251,54 @@
   color: var(--burgundy-rose);
 }
 
-/* Right side ONLY displays crisp event data badge */
+/* Right side displays crisp event data badge + small subtle PR info below */
 .bx-hero-right {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bx-pr-compact {
+  display: grid;
+  gap: 0.12rem;
+  justify-items: center;
+  text-align: center;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  opacity: 0.88;
+}
+
+.bx-pr-compact-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: var(--nude);
+  opacity: 0.82;
+}
+
+.bx-pr-compact-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 0.35rem;
+}
+
+.bx-pr-sep {
+  opacity: 0.55;
+}
+
+.bx-pr-compact-phone {
+  color: var(--nude);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.bx-pr-compact-phone:hover {
+  color: var(--ink);
 }
 
 .bx-location-badge {
@@ -442,57 +481,6 @@
   cursor: pointer;
 }
 
-/* Mandatory PR / Reservations info card injected from server .env */
-.bx-pr-card {
-  margin-top: 0.85rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  padding: 0.95rem 1.05rem;
-  border: 1px solid rgba(227, 195, 173, 0.28);
-  background: linear-gradient(135deg, rgba(110, 27, 39, 0.24) 0%, var(--surface) 100%);
-}
-
-.bx-pr-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  min-width: 0;
-}
-
-.bx-pr-label {
-  display: block;
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--nude);
-}
-
-.bx-pr-phone {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.48rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid rgba(227, 195, 173, 0.44);
-  background: rgba(20, 11, 13, 0.65);
-  color: var(--nude);
-  font-size: 0.9rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
-}
-
-a.bx-pr-phone:hover {
-  background: var(--nude);
-  color: var(--bg);
-  border-color: var(--nude);
-}
-
 .bx-map {
   margin-top: 0.95rem;
   border-radius: 6px;
@@ -661,6 +649,11 @@ a.bx-pr-phone:hover {
 }
 
 @media (min-width: 820px) {
+  .bx-topbar {
+    border-bottom: 1px solid var(--rule);
+    background: rgba(20, 11, 13, 0.94);
+  }
+
   .bx-topbar-inner {
     padding: 0.85rem 1.25rem;
     display: grid;
@@ -669,20 +662,21 @@ a.bx-pr-phone:hover {
   }
 
   .bx-top-meta {
+    display: block;
     justify-self: start;
   }
 
   .bx-nav {
-    order: 0;
-    width: auto;
-    padding-top: 0;
-    border-top: 0;
     gap: 0.5rem 1.5rem;
     font-size: 0.86rem;
+    opacity: 1;
     justify-self: center;
   }
 
   .bx-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     justify-self: end;
   }
 
@@ -691,6 +685,7 @@ a.bx-pr-phone:hover {
     align-items: end;
     padding-top: 2rem;
     padding-bottom: 2.75rem;
+    gap: 1.35rem;
   }
 
   .bx-giant-title {
@@ -706,6 +701,10 @@ a.bx-pr-phone:hover {
     margin-top: clamp(3.5rem, 6.2vw, 5.4rem);
   }
 
+  .bx-cutout-img {
+    filter: drop-shadow(0 18px 34px rgba(10, 3, 5, 0.72));
+  }
+
   .bx-hero-left {
     grid-column: 1;
     grid-row: 1;
@@ -717,8 +716,17 @@ a.bx-pr-phone:hover {
   .bx-hero-right {
     grid-column: 3;
     grid-row: 1;
-    justify-content: flex-end;
+    align-items: flex-end;
     padding-bottom: 1.5rem;
+  }
+
+  .bx-pr-compact {
+    justify-items: end;
+    text-align: end;
+  }
+
+  .bx-pr-compact-row {
+    justify-content: flex-end;
   }
 
   .bx-closing-grid {

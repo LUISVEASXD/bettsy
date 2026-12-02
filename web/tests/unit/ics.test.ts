@@ -8,10 +8,10 @@ const EVENT: EventInfo = {
   mapsUrl: 'https://maps.app.goo.gl/3cbA5DaXHYVg2Rp87',
   lat: -2.1717412,
   lng: -79.9068944,
-  startISO: '2026-12-12T20:00:00-05:00',
-  endISO: '2026-12-13T02:00:00-05:00',
+  startISO: '2026-12-12T22:00:00-05:00',
+  endISO: '2026-12-13T04:00:00-05:00',
   dateLabel: 'Sábado 12 de diciembre',
-  timeLabel: '8:00 p. m.',
+  timeLabel: '10:00 p. m.',
 };
 
 describe('ics calendar generator', () => {
@@ -24,8 +24,8 @@ describe('ics calendar generator', () => {
     expect(ics).toContain('BEGIN:VEVENT\r\n');
     expect(ics).toContain('UID:');
     expect(ics).toContain('DTSTAMP:20261201T215000Z\r\n');
-    expect(ics).toContain('DTSTART:20261213T010000Z\r\n');
-    expect(ics).toContain('DTEND:20261213T070000Z\r\n');
+    expect(ics).toContain('DTSTART:20261213T030000Z\r\n');
+    expect(ics).toContain('DTEND:20261213T090000Z\r\n');
     expect(ics).toContain('LOCATION:Santa Birra\\, Guayaquil\r\n');
     expect(ics).not.toContain('Dress code');
     expect(ics).toContain('END:VCALENDAR\r\n');
@@ -34,7 +34,7 @@ describe('ics calendar generator', () => {
   it('builds a valid Google Calendar template URL', () => {
     const url = googleCalendarUrl(EVENT, 'Bettsy');
     expect(url).toContain('https://calendar.google.com/calendar/render?');
-    expect(url).toContain('dates=20261213T010000Z%2F20261213T070000Z');
+    expect(url).toContain('dates=20261213T030000Z%2F20261213T090000Z');
     expect(url).toContain('Santa+Birra');
   });
 });
