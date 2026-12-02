@@ -511,8 +511,8 @@ func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
 		t.Fatalf("expected 403 for non-owner delete, got %d", forbidDelRec.Code)
 	}
 
-	// Guest A edits their photo ONCE (200) -> message updated and canEdit becomes false
-	editReq := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"Camila","lastName":"Torres","message":"Frase editada"}`))
+	// Guest A edits their photo ONCE (200) -> message & crop updated, name stays IMMUTABLE, canEdit becomes false
+	editReq := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"OtroNombre","lastName":"OtroApellido","message":"Frase editada","cropX":35,"cropY":60,"cropZoom":1.4}`))
 	editReq.Header.Set("Content-Type", "application/json")
 	editReq.RemoteAddr = "203.0.113.50:1234"
 	for _, c := range guestACookies {
@@ -529,7 +529,10 @@ func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
 	if err := json.Unmarshal(editRec.Body.Bytes(), &editResp); err != nil {
 		t.Fatalf("unmarshal edit: %v", err)
 	}
-	if editResp.Photo.Message != "Frase editada" || editResp.Photo.CanEdit || !editResp.Photo.Edited || !editResp.Photo.CanDelete {
+	if editResp.Photo.FirstName != "Camila" || editResp.Photo.LastName != "Torres" {
+		t.Fatalf("expected author name to remain immutable, got %s %s", editResp.Photo.FirstName, editResp.Photo.LastName)
+	}
+	if editResp.Photo.Message != "Frase editada" || editResp.Photo.CropX != 35 || editResp.Photo.CropY != 60 || editResp.Photo.CropZoom != 1.4 || editResp.Photo.CanEdit || !editResp.Photo.Edited || !editResp.Photo.CanDelete {
 		t.Fatalf("unexpected photo after 1st edit: %+v", editResp.Photo)
 	}
 

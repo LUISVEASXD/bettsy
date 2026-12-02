@@ -21,6 +21,9 @@ interface MockPhotoItem {
   firstName: string;
   lastName: string;
   message?: string;
+  cropX?: number;
+  cropY?: number;
+  cropZoom?: number;
   url: string;
   width: number;
   height: number;
@@ -69,9 +72,12 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           firstName: 'Camila',
           lastName: 'Torres',
           message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
+          cropX: 40,
+          cropY: 35,
+          cropZoom: 1.3,
           url: `/uploads/mock-${state.photos.length + 1}.jpg`,
-          width: 480,
-          height: 640,
+          width: 682,
+          height: 1170,
           uploadedAt: now,
           canEdit: true,
           canDelete: true,
@@ -81,6 +87,9 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           firstName: 'Camila',
           lastName: 'Torres',
           message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
+          cropX: 50,
+          cropY: 22,
+          cropZoom: 1,
           url: `/uploads/mock-${state.photos.length + 2}.jpg`,
           width: 480,
           height: 640,
@@ -123,6 +132,9 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       const target = state.photos.find((p) => p.id === id);
       if (target) {
         target.message = 'Frase editada una vez';
+        target.cropX = 32;
+        target.cropY = 48;
+        target.cropZoom = 1.45;
         target.canEdit = false;
         target.edited = true;
       }
@@ -363,6 +375,16 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   ]);
   await expect(page.locator('.upload-preview-item')).toHaveCount(2);
 
+  // Open interactive 4:5 crop dialog on the first selected thumbnail during upload
+  await page.locator('[data-upload-crop-item]').first().click();
+  const cropDlg = page.locator('dialog.crop-dialog');
+  await expect(cropDlg).toBeVisible();
+  await cropDlg.locator('[data-crop-zoom]').fill('1.35');
+  await cropDlg.locator('[data-crop-zoom]').dispatchEvent('input');
+  await cropDlg.locator('[data-crop-apply]').click();
+  await expect(cropDlg).toBeHidden();
+  await expect(page.locator('.upload-preview-crop-pill').first()).toHaveText('Ajustado');
+
   await page.locator('[data-upload-submit]').click();
   await expect(uploadDialog).toBeHidden();
   await expect(page.locator('.photos-carousel')).toBeVisible();
@@ -380,10 +402,16 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(firstCard.locator('[data-flip-message]')).toContainText('noche inolvidable');
   await expect(dialog).toBeHidden();
 
-  // Single-use Edit on own flipped card updates words and removes Edit button afterwards
+  // Single-use Edit on own flipped card: author name is locked (no editable name inputs), cropper works, and Edit button disappears afterwards
   await firstCard.locator('[data-photo-edit]').click();
   const editDlg = page.locator('dialog[aria-labelledby="edit-photo-title"]');
   await expect(editDlg).toBeVisible();
+  await expect(editDlg.locator('input[name="firstName"], input[name="lastName"]')).toHaveCount(0);
+  await expect(editDlg.locator('[data-edit-author]')).toHaveText('Camila Torres');
+  await editDlg.locator('[data-edit-crop]').click();
+  await expect(cropDlg).toBeVisible();
+  await cropDlg.locator('[data-crop-apply]').click();
+  await expect(cropDlg).toBeHidden();
   await editDlg.locator('[data-edit-message]').fill('Frase editada una vez');
   await editDlg.locator('[data-edit-submit]').click();
   await expect(editDlg).toBeHidden();
@@ -393,7 +421,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(updatedFirstCard.locator('[data-flip-message]')).toContainText('Frase editada una vez');
   await expect(updatedFirstCard.locator('[data-photo-edit]')).toHaveCount(0);
 
-  // Flip back to front and verify press-and-hold (>=420ms) enlarges the full photo in the lightbox
+  // Flip back to front and verify press-and-hold (>=420ms) enlarges the full photo in the lightbox with unclipped bottom caption & zero scrollbars
   await updatedFirstCard.locator('[data-flip-return]').click();
   await expect(updatedFirstCard).not.toHaveClass(/is-flipped/);
   await page.waitForTimeout(550);
@@ -404,6 +432,18 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.waitForTimeout(520);
   await page.mouse.up();
   await expect(dialog).toBeVisible();
+  const lbCheck = await page.evaluate(() => {
+    const d = document.querySelector('dialog.lightbox-dialog') as HTMLElement | null;
+    const cap = document.querySelector('#lightbox-caption') as HTMLElement | null;
+    if (!d || !cap) return null;
+    const dr = d.getBoundingClientRect();
+    const cr = cap.getBoundingClientRect();
+    return {
+      captionInside: cr.bottom <= dr.bottom - 4,
+      noVerticalScroll: d.scrollHeight <= d.clientHeight + 2,
+    };
+  });
+  expect(lbCheck).toEqual({ captionInside: true, noVerticalScroll: true });
   await dialog.locator('.lightbox-close').click();
   await expect(dialog).toBeHidden();
 

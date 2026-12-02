@@ -15,6 +15,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -45,32 +46,72 @@ var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.jpg$`)
 
 // GuestPhoto represents a validated photo persisted in photos.json.
 type GuestPhoto struct {
-	ID         string `json:"id"`
-	FirstName  string `json:"firstName"`
-	LastName   string `json:"lastName"`
-	Message    string `json:"message,omitempty"`
-	OwnerHash  string `json:"ownerHash,omitempty"`
-	EditCount  int    `json:"editCount,omitempty"`
-	Filename   string `json:"-"`
-	URL        string `json:"url"`
-	Width      int    `json:"width"`
-	Height     int    `json:"height"`
-	UploadedAt string `json:"uploadedAt"`
+	ID         string  `json:"id"`
+	FirstName  string  `json:"firstName"`
+	LastName   string  `json:"lastName"`
+	Message    string  `json:"message,omitempty"`
+	CropX      float64 `json:"cropX"`
+	CropY      float64 `json:"cropY"`
+	CropZoom   float64 `json:"cropZoom"`
+	OwnerHash  string  `json:"ownerHash,omitempty"`
+	EditCount  int     `json:"editCount,omitempty"`
+	Filename   string  `json:"-"`
+	URL        string  `json:"url"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	UploadedAt string  `json:"uploadedAt"`
 }
 
 // GuestPhotoView is the sanitized API response per request (never exposes OwnerHash).
 type GuestPhotoView struct {
-	ID         string `json:"id"`
-	FirstName  string `json:"firstName"`
-	LastName   string `json:"lastName"`
-	Message    string `json:"message,omitempty"`
-	URL        string `json:"url"`
-	Width      int    `json:"width"`
-	Height     int    `json:"height"`
-	UploadedAt string `json:"uploadedAt"`
-	CanEdit    bool   `json:"canEdit"`
-	CanDelete  bool   `json:"canDelete"`
-	Edited     bool   `json:"edited,omitempty"`
+	ID         string  `json:"id"`
+	FirstName  string  `json:"firstName"`
+	LastName   string  `json:"lastName"`
+	Message    string  `json:"message,omitempty"`
+	CropX      float64 `json:"cropX"`
+	CropY      float64 `json:"cropY"`
+	CropZoom   float64 `json:"cropZoom"`
+	URL        string  `json:"url"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	UploadedAt string  `json:"uploadedAt"`
+	CanEdit    bool    `json:"canEdit"`
+	CanDelete  bool    `json:"canDelete"`
+	Edited     bool    `json:"edited,omitempty"`
+}
+
+type photoCrop struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+func sanitizeCrop(x, y, zoom float64) (float64, float64, float64) {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		x = 50
+	}
+	if math.IsNaN(y) || math.IsInf(y, 0) {
+		y = 22
+	}
+	if math.IsNaN(zoom) || math.IsInf(zoom, 0) {
+		zoom = 1
+	}
+	if x < 0 {
+		x = 0
+	} else if x > 100 {
+		x = 100
+	}
+	if y < 0 {
+		y = 0
+	} else if y > 100 {
+		y = 100
+	}
+	if zoom < 1 {
+		zoom = 1
+	} else if zoom > 2.5 {
+		zoom = 2.5
+	}
+	return math.Round(x*10) / 10, math.Round(y*10) / 10, math.Round(zoom*100) / 100
 }
 
 type photoStore struct {
@@ -269,14 +310,7 @@ func (ps *photoStore) ensureOwnerCookie(w http.ResponseWriter, r *http.Request) 
 }
 
 func canManageWith(unlocked bool, ownerHash string, p GuestPhoto) bool {
-	if !unlocked {
-		return false
-	}
-	// Legacy uploads created before per-browser ownership allow management when PIN is unlocked
-	if p.OwnerHash == "" {
-		return true
-	}
-	if ownerHash == "" {
+	if !unlocked || p.OwnerHash == "" || ownerHash == "" {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(ownerHash), []byte(p.OwnerHash)) == 1
@@ -284,11 +318,20 @@ func canManageWith(unlocked bool, ownerHash string, p GuestPhoto) bool {
 
 func toPhotoView(p GuestPhoto, unlocked bool, ownerHash string) GuestPhotoView {
 	manage := canManageWith(unlocked, ownerHash, p)
+	cx, cy, cz := p.CropX, p.CropY, p.CropZoom
+	if cz < 1 {
+		cx, cy, cz = 50, 22, 1
+	} else {
+		cx, cy, cz = sanitizeCrop(cx, cy, cz)
+	}
 	return GuestPhotoView{
 		ID:         p.ID,
 		FirstName:  p.FirstName,
 		LastName:   p.LastName,
 		Message:    p.Message,
+		CropX:      cx,
+		CropY:      cy,
+		CropZoom:   cz,
 		URL:        p.URL,
 		Width:      p.Width,
 		Height:     p.Height,
@@ -599,6 +642,11 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 
 	ownerHash := ps.ensureOwnerCookie(w, r)
 
+	var submittedCrops []photoCrop
+	if rawCrops := strings.TrimSpace(r.FormValue("crops")); rawCrops != "" {
+		_ = json.Unmarshal([]byte(rawCrops), &submittedCrops)
+	}
+
 	type preparedPhoto struct {
 		meta  GuestPhoto
 		bytes []byte
@@ -640,6 +688,11 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 			return
 		}
 
+		cropX, cropY, cropZoom := 50.0, 22.0, 1.0
+		if idx < len(submittedCrops) {
+			cropX, cropY, cropZoom = sanitizeCrop(submittedCrops[idx].X, submittedCrops[idx].Y, submittedCrops[idx].Zoom)
+		}
+
 		token := randomHex(4)
 		id := fmt.Sprintf("%s_%s_%s_%s", stamp, lastSlug, firstSlug, token)
 		filename := id + ".jpg"
@@ -650,6 +703,9 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 				FirstName:  firstName,
 				LastName:   lastName,
 				Message:    message,
+				CropX:      cropX,
+				CropY:      cropY,
+				CropZoom:   cropZoom,
 				OwnerHash:  ownerHash,
 				Filename:   filename,
 				URL:        "/uploads/" + filename,
@@ -735,7 +791,9 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var rawFirst, rawLast, rawMessage string
+	var rawMessage string
+	var hasCrop bool
+	var reqCropX, reqCropY, reqCropZoom float64
 	var newJPEG []byte
 	var newW, newH int
 
@@ -753,9 +811,18 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 				_ = r.MultipartForm.RemoveAll()
 			}
 		}()
-		rawFirst = r.FormValue("firstName")
-		rawLast = r.FormValue("lastName")
 		rawMessage = r.FormValue("message")
+		if cxStr := strings.TrimSpace(r.FormValue("cropX")); cxStr != "" {
+			if cx, errX := strconv.ParseFloat(cxStr, 64); errX == nil {
+				cy, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("cropY")), 64)
+				cz, errZ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("cropZoom")), 64)
+				if errZ != nil || cz <= 0 {
+					cz = 1
+				}
+				reqCropX, reqCropY, reqCropZoom = sanitizeCrop(cx, cy, cz)
+				hasCrop = true
+			}
+		}
 
 		files := r.MultipartForm.File["photo"]
 		if len(files) == 0 {
@@ -790,29 +857,27 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	} else {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		var body struct {
-			FirstName string `json:"firstName"`
-			LastName  string `json:"lastName"`
-			Message   string `json:"message"`
+			Message  string   `json:"message"`
+			CropX    *float64 `json:"cropX"`
+			CropY    *float64 `json:"cropY"`
+			CropZoom *float64 `json:"cropZoom"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Datos de edición inválidos."})
 			return
 		}
-		rawFirst = body.FirstName
-		rawLast = body.LastName
 		rawMessage = body.Message
+		if body.CropX != nil && body.CropY != nil {
+			cz := 1.0
+			if body.CropZoom != nil {
+				cz = *body.CropZoom
+			}
+			reqCropX, reqCropY, reqCropZoom = sanitizeCrop(*body.CropX, *body.CropY, cz)
+			hasCrop = true
+		}
 	}
 
-	firstName, okFirst := sanitizeGuestName(rawFirst)
-	if !okFirst {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Escribe tu nombre (entre 2 y 40 letras)."})
-		return
-	}
-	lastName, okLast := sanitizeGuestName(rawLast)
-	if !okLast {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Escribe tu apellido (entre 2 y 40 letras)."})
-		return
-	}
+	// Author FirstName and LastName are immutable after upload
 	message := sanitizeGuestMessage(rawMessage)
 	ownerHash := ps.requestOwnerHash(r)
 
@@ -844,7 +909,7 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	oldFilename := ""
 	if len(newJPEG) > 0 {
 		stamp := time.Now().UTC().Format("20060102_150405")
-		newFilename := fmt.Sprintf("%s_%s_%s_%s.jpg", stamp, slugifyASCII(lastName), slugifyASCII(firstName), randomHex(4))
+		newFilename := fmt.Sprintf("%s_%s_%s_%s.jpg", stamp, slugifyASCII(target.LastName), slugifyASCII(target.FirstName), randomHex(4))
 		if err := os.WriteFile(filepath.Join(ps.photosDir, newFilename), newJPEG, 0o640); err != nil {
 			ps.mu.Unlock()
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudo guardar la nueva fotografía."})
@@ -857,13 +922,13 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 		target.Height = newH
 	}
 
-	target.FirstName = firstName
-	target.LastName = lastName
 	target.Message = message
-	target.EditCount++
-	if target.OwnerHash == "" && ownerHash != "" {
-		target.OwnerHash = ownerHash
+	if hasCrop {
+		target.CropX = reqCropX
+		target.CropY = reqCropY
+		target.CropZoom = reqCropZoom
 	}
+	target.EditCount++
 	ps.photos[idx] = target
 
 	saveErr := ps.saveIndexLocked()

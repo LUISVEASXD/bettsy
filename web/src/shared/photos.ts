@@ -1,10 +1,19 @@
 import { enableClosedByFallback, type LightboxController } from './lightbox';
 
+export interface PhotoCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface GuestPhotoItem {
   id: string;
   firstName: string;
   lastName: string;
   message?: string;
+  cropX?: number;
+  cropY?: number;
+  cropZoom?: number;
   url: string;
   width: number;
   height: number;
@@ -32,11 +41,54 @@ const MAX_MESSAGE_LENGTH = 280;
 const AUTOPLAY_INTERVAL_MS = 4200;
 const LONG_PRESS_MS = 420;
 const LONG_PRESS_MOVE_PX = 12;
+const DEFAULT_CROP: PhotoCrop = { x: 50, y: 22, zoom: 1 };
 
 interface SelectedPhoto {
   id: string;
   file: File;
   previewUrl: string;
+  crop: PhotoCrop;
+  customized: boolean;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+function normalizeCrop(crop?: Partial<PhotoCrop> | { cropX?: number; cropY?: number; cropZoom?: number }): PhotoCrop {
+  const rawX =
+    crop && 'x' in crop && typeof crop.x === 'number'
+      ? crop.x
+      : crop && 'cropX' in crop && typeof crop.cropX === 'number'
+        ? crop.cropX
+        : DEFAULT_CROP.x;
+  const rawY =
+    crop && 'y' in crop && typeof crop.y === 'number'
+      ? crop.y
+      : crop && 'cropY' in crop && typeof crop.cropY === 'number'
+        ? crop.cropY
+        : DEFAULT_CROP.y;
+  const rawZ =
+    crop && 'zoom' in crop && typeof crop.zoom === 'number'
+      ? crop.zoom
+      : crop && 'cropZoom' in crop && typeof crop.cropZoom === 'number'
+        ? crop.cropZoom
+        : DEFAULT_CROP.zoom;
+  if (!Number.isFinite(rawZ) || rawZ < 1) {
+    return { ...DEFAULT_CROP };
+  }
+  return {
+    x: Math.round(clamp(Number.isFinite(rawX) ? rawX : DEFAULT_CROP.x, 0, 100) * 10) / 10,
+    y: Math.round(clamp(Number.isFinite(rawY) ? rawY : DEFAULT_CROP.y, 0, 100) * 10) / 10,
+    zoom: Math.round(clamp(rawZ, 1, 2.2) * 100) / 100,
+  };
+}
+
+function applyCropVars(el: HTMLElement, crop: PhotoCrop): void {
+  const safe = normalizeCrop(crop);
+  el.style.setProperty('--crop-x', `${safe.x}%`);
+  el.style.setProperty('--crop-y', `${safe.y}%`);
+  el.style.setProperty('--crop-zoom', String(safe.zoom));
 }
 
 function readStored(key: string): string {
@@ -221,9 +273,12 @@ export function mountGuestPhotos(
   let selected: SelectedPhoto[] = [];
   let cleanupCarousel: (() => void) | null = null;
   let editingPhoto: GuestPhotoItem | null = null;
+  let editCrop: PhotoCrop = { ...DEFAULT_CROP };
   let editReplacementFile: File | null = null;
   let editReplacementPreview: string | null = null;
   let deletingPhoto: GuestPhotoItem | null = null;
+  let activeCropApply: ((nextCrop: PhotoCrop) => void) | null = null;
+  let draftCrop: PhotoCrop = { ...DEFAULT_CROP };
 
   // Build native <dialog closedby="any"> upload modal once
   const dialog = document.createElement('dialog');
@@ -350,7 +405,10 @@ export function mountGuestPhotos(
         </div>
 
         <div class="upload-field">
-          <span class="rsvp-field-label">Fotografías (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
+          <div class="upload-label-row">
+            <span class="rsvp-field-label">Fotografías (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
+            <span class="upload-char-count" data-upload-crop-hint hidden>Toca una miniatura para recortar</span>
+          </div>
           <label class="upload-dropzone" data-upload-dropzone>
             <input
               type="file"
@@ -396,7 +454,7 @@ export function mountGuestPhotos(
     dialog.returnValue = '';
   });
 
-  // Build compact native <dialog closedby="any"> for single-use photo edit
+  // Build compact native <dialog closedby="any"> for single-use photo edit (immutable author name + 4:5 crop)
   const editDialog = document.createElement('dialog');
   editDialog.className = 'upload-dialog';
   editDialog.setAttribute('closedby', 'any');
@@ -416,15 +474,15 @@ export function mountGuestPhotos(
       </div>
 
       <form class="upload-form" data-edit-form novalidate>
-        <div class="upload-name-grid">
-          <div class="upload-field">
-            <label class="rsvp-field-label" for="edit-first-name">Nombre</label>
-            <input id="edit-first-name" name="firstName" type="text" class="upload-input" required minlength="2" maxlength="40" data-edit-first autofocus />
-          </div>
-          <div class="upload-field">
-            <label class="rsvp-field-label" for="edit-last-name">Apellido</label>
-            <input id="edit-last-name" name="lastName" type="text" class="upload-input" required minlength="2" maxlength="40" data-edit-last />
-          </div>
+        <div class="edit-author-readonly">
+          <span class="edit-author-main">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span class="edit-author-name" data-edit-author></span>
+          </span>
+          <span class="edit-author-tag">Nombre fijo</span>
         </div>
 
         <div class="upload-field">
@@ -432,23 +490,37 @@ export function mountGuestPhotos(
             <label class="rsvp-field-label" for="edit-photo-message">Palabras o recuerdo (opcional)</label>
             <span class="upload-char-count" data-edit-message-count>0 / ${MAX_MESSAGE_LENGTH}</span>
           </div>
-          <textarea id="edit-photo-message" name="message" rows="2" maxlength="${MAX_MESSAGE_LENGTH}" class="upload-input upload-textarea" placeholder="Escribe unas palabras para Bettsy..." data-edit-message></textarea>
+          <textarea id="edit-photo-message" name="message" rows="2" maxlength="${MAX_MESSAGE_LENGTH}" class="upload-input upload-textarea" placeholder="Escribe unas palabras para Bettsy..." data-edit-message autofocus></textarea>
         </div>
 
         <div class="upload-field">
-          <span class="rsvp-field-label">Cambiar fotografía (opcional)</span>
-          <label class="upload-dropzone" data-edit-dropzone>
-            <input type="file" accept="image/*" class="sr-only" data-edit-file />
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <circle cx="8.5" cy="10" r="1.5" />
-              <path d="M21 15l-4.5-4.5L9 18" />
-            </svg>
-            <span class="upload-dropzone-copy">
-              <span class="upload-dropzone-title" data-edit-file-label>Mantener la foto actual o elegir otra</span>
-              <span class="upload-dropzone-meta">JPG, PNG o foto del celular</span>
-            </span>
-          </label>
+          <span class="rsvp-field-label">Fotografía y recorte (4:5)</span>
+          <div class="edit-photo-row">
+            <div class="edit-photo-thumb-wrap">
+              <img class="edit-photo-thumb" alt="Vista previa del recorte" data-edit-thumb hidden />
+            </div>
+            <div class="edit-photo-controls">
+              <span class="upload-dropzone-meta" data-edit-file-label>Foto actual</span>
+              <div class="edit-photo-btn-row">
+                <button type="button" class="edit-mini-btn" data-edit-crop>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                    <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+                  </svg>
+                  <span>Ajustar recorte</span>
+                </button>
+                <label class="edit-mini-btn">
+                  <input type="file" accept="image/*" class="sr-only" data-edit-file />
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8.5" cy="10" r="1.5" />
+                    <path d="M21 15l-4.5-4.5L9 18" />
+                  </svg>
+                  <span>Cambiar foto</span>
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
 
         <p class="upload-form-status" role="status" aria-live="polite" data-edit-status hidden></p>
@@ -464,6 +536,181 @@ export function mountGuestPhotos(
   document.body.appendChild(editDialog);
   enableClosedByFallback(editDialog, () => !isMutating);
 
+  // Build interactive 4:5 Crop <dialog> (stacks in Top Layer above Upload or Edit modal)
+  const cropDialog = document.createElement('dialog');
+  cropDialog.className = 'upload-dialog crop-dialog';
+  cropDialog.setAttribute('closedby', 'any');
+  cropDialog.setAttribute('aria-labelledby', 'crop-dialog-title');
+  cropDialog.innerHTML = `
+    <div class="upload-dialog-inner">
+      <div class="upload-dialog-head">
+        <div>
+          <h3 id="crop-dialog-title" class="upload-dialog-title">Ajustar recorte</h3>
+          <p class="upload-dialog-sub">Elige qué parte se verá en la tarjeta. Al mantenerla presionada se ve completa.</p>
+        </div>
+        <button type="button" class="lightbox-close" data-crop-close aria-label="Cerrar recorte">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="crop-body">
+        <div class="crop-stage" tabindex="0" role="application" aria-label="Encuadre 4:5: arrastra para mover la foto o usa las flechas del teclado" data-crop-stage>
+          <img class="crop-stage-img" alt="Vista previa del recorte 4:5" draggable="false" data-crop-img hidden />
+          <div class="crop-grid-overlay" aria-hidden="true"></div>
+        </div>
+        <p class="crop-hint">Arrastra la imagen para moverla · Usa el zoom para acercar</p>
+        <div class="crop-zoom-row">
+          <label for="crop-zoom-range">Zoom</label>
+          <input id="crop-zoom-range" type="range" min="1" max="2.2" step="0.05" value="1" class="crop-zoom-slider" data-crop-zoom />
+          <span class="crop-zoom-val" data-crop-zoom-val>1.0×</span>
+        </div>
+        <div class="crop-actions">
+          <button type="button" class="crop-reset-btn" data-crop-reset>Centrar</button>
+          <div class="crop-actions-right">
+            <button type="button" class="bx-pill-btn" data-crop-cancel>Cancelar</button>
+            <button type="button" class="bx-pill-btn bx-pill-btn-solid" data-crop-apply>Aplicar recorte</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(cropDialog);
+  enableClosedByFallback(cropDialog);
+  cropDialog.addEventListener('close', () => {
+    cropDialog.returnValue = '';
+    activeCropApply = null;
+    cropImg.hidden = true;
+    cropImg.removeAttribute('src');
+  });
+
+  const cropStage = cropDialog.querySelector<HTMLElement>('[data-crop-stage]')!;
+  const cropImg = cropDialog.querySelector<HTMLImageElement>('[data-crop-img]')!;
+  const cropZoomInput = cropDialog.querySelector<HTMLInputElement>('[data-crop-zoom]')!;
+  const cropZoomVal = cropDialog.querySelector<HTMLElement>('[data-crop-zoom-val]')!;
+  const cropResetBtn = cropDialog.querySelector<HTMLButtonElement>('[data-crop-reset]')!;
+  const cropCancelBtn = cropDialog.querySelector<HTMLButtonElement>('[data-crop-cancel]')!;
+  const cropCloseBtn = cropDialog.querySelector<HTMLButtonElement>('[data-crop-close]')!;
+  const cropApplyBtn = cropDialog.querySelector<HTMLButtonElement>('[data-crop-apply]')!;
+
+  const syncCropStageUi = () => {
+    draftCrop = normalizeCrop(draftCrop);
+    applyCropVars(cropImg, draftCrop);
+    cropZoomInput.value = String(draftCrop.zoom);
+    cropZoomVal.textContent = `${draftCrop.zoom.toFixed(1)}×`;
+  };
+
+  const openCropModal = (src: string, initial: PhotoCrop, onApply: (next: PhotoCrop) => void) => {
+    draftCrop = normalizeCrop(initial);
+    activeCropApply = onApply;
+    cropImg.src = src;
+    cropImg.hidden = false;
+    syncCropStageUi();
+    if (!cropDialog.open) {
+      cropDialog.showModal();
+    }
+  };
+
+  cropZoomInput.addEventListener('input', () => {
+    draftCrop.zoom = parseFloat(cropZoomInput.value) || 1;
+    syncCropStageUi();
+  });
+
+  cropResetBtn.addEventListener('click', () => {
+    draftCrop = { ...DEFAULT_CROP };
+    syncCropStageUi();
+  });
+
+  cropCancelBtn.addEventListener('click', () => cropDialog.close());
+  cropCloseBtn.addEventListener('click', () => cropDialog.close());
+  cropApplyBtn.addEventListener('click', () => {
+    const chosen = normalizeCrop(draftCrop);
+    const cb = activeCropApply;
+    cropDialog.close();
+    cb?.(chosen);
+  });
+
+  // 1:1 pointer drag panning inside the 4:5 crop stage
+  let dragPointerId: number | null = null;
+  let dragStartClientX = 0;
+  let dragStartClientY = 0;
+  let dragStartCropX = 50;
+  let dragStartCropY = 22;
+
+  cropStage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragPointerId = e.pointerId;
+    dragStartClientX = e.clientX;
+    dragStartClientY = e.clientY;
+    dragStartCropX = draftCrop.x;
+    dragStartCropY = draftCrop.y;
+    cropStage.classList.add('is-dragging');
+    try {
+      cropStage.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture unsupported
+    }
+  });
+
+  cropStage.addEventListener('pointermove', (e) => {
+    if (dragPointerId !== e.pointerId) return;
+    const rect = cropStage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const natW = cropImg.naturalWidth || rect.width;
+    const natH = cropImg.naturalHeight || rect.height;
+    const imgRatio = natW / natH;
+    const boxRatio = rect.width / rect.height;
+
+    const coverW = imgRatio > boxRatio ? rect.height * imgRatio : rect.width;
+    const coverH = imgRatio > boxRatio ? rect.height : rect.width / imgRatio;
+    const slackX = coverW * draftCrop.zoom - rect.width;
+    const slackY = coverH * draftCrop.zoom - rect.height;
+
+    const dx = e.clientX - dragStartClientX;
+    const dy = e.clientY - dragStartClientY;
+
+    if (slackX > 2) {
+      draftCrop.x = clamp(dragStartCropX - (dx / slackX) * 100, 0, 100);
+    }
+    if (slackY > 2) {
+      draftCrop.y = clamp(dragStartCropY - (dy / slackY) * 100, 0, 100);
+    }
+    syncCropStageUi();
+  });
+
+  const endCropDrag = (e: PointerEvent) => {
+    if (dragPointerId !== e.pointerId) return;
+    dragPointerId = null;
+    cropStage.classList.remove('is-dragging');
+    try {
+      if (cropStage.hasPointerCapture(e.pointerId)) {
+        cropStage.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+  };
+  cropStage.addEventListener('pointerup', endCropDrag);
+  cropStage.addEventListener('pointercancel', endCropDrag);
+
+  cropStage.addEventListener('keydown', (e) => {
+    const step = 4;
+    if (e.key === 'ArrowLeft') {
+      draftCrop.x = clamp(draftCrop.x - step, 0, 100);
+    } else if (e.key === 'ArrowRight') {
+      draftCrop.x = clamp(draftCrop.x + step, 0, 100);
+    } else if (e.key === 'ArrowUp') {
+      draftCrop.y = clamp(draftCrop.y - step, 0, 100);
+    } else if (e.key === 'ArrowDown') {
+      draftCrop.y = clamp(draftCrop.y + step, 0, 100);
+    } else {
+      return;
+    }
+    e.preventDefault();
+    syncCropStageUi();
+  });
+
   editDialog.addEventListener('cancel', (e) => {
     if (isMutating) e.preventDefault();
   });
@@ -474,6 +721,8 @@ export function mountGuestPhotos(
       editReplacementPreview = null;
     }
     editReplacementFile = null;
+    editThumbImg.hidden = true;
+    editThumbImg.removeAttribute('src');
   });
 
   // Build clean native confirmation <dialog> for deleting own photo (safe Cancel autofocused)
@@ -511,10 +760,11 @@ export function mountGuestPhotos(
   });
 
   const editForm = editDialog.querySelector<HTMLFormElement>('[data-edit-form]')!;
-  const editFirstInput = editDialog.querySelector<HTMLInputElement>('[data-edit-first]')!;
-  const editLastInput = editDialog.querySelector<HTMLInputElement>('[data-edit-last]')!;
+  const editAuthorEl = editDialog.querySelector<HTMLElement>('[data-edit-author]')!;
   const editMessageInput = editDialog.querySelector<HTMLTextAreaElement>('[data-edit-message]')!;
   const editMessageCount = editDialog.querySelector<HTMLElement>('[data-edit-message-count]')!;
+  const editThumbImg = editDialog.querySelector<HTMLImageElement>('[data-edit-thumb]')!;
+  const editCropBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-crop]')!;
   const editFileInput = editDialog.querySelector<HTMLInputElement>('[data-edit-file]')!;
   const editFileLabel = editDialog.querySelector<HTMLElement>('[data-edit-file-label]')!;
   const editStatusEl = editDialog.querySelector<HTMLElement>('[data-edit-status]')!;
@@ -533,26 +783,50 @@ export function mountGuestPhotos(
   };
   editMessageInput.addEventListener('input', syncEditCount);
 
+  const syncEditPreview = () => {
+    const src = editReplacementPreview || editingPhoto?.url || '';
+    if (src) {
+      editThumbImg.src = src;
+      editThumbImg.hidden = false;
+    } else {
+      editThumbImg.hidden = true;
+      editThumbImg.removeAttribute('src');
+    }
+    applyCropVars(editThumbImg, editCrop);
+  };
+
+  editCropBtn.addEventListener('click', () => {
+    const src = editReplacementPreview || editingPhoto?.url || '';
+    if (!src) return;
+    openCropModal(src, editCrop, (next) => {
+      editCrop = next;
+      syncEditPreview();
+    });
+  });
+
   editFileInput.addEventListener('change', () => {
     const picked = editFileInput.files?.[0] ?? null;
     if (!picked) return;
     if (editReplacementPreview) URL.revokeObjectURL(editReplacementPreview);
     editReplacementFile = picked;
     editReplacementPreview = URL.createObjectURL(picked);
+    editCrop = { ...DEFAULT_CROP };
     editFileLabel.textContent = `Nueva foto: ${picked.name}`;
+    syncEditPreview();
     editFileInput.value = '';
   });
 
   const openEditModal = (photo: GuestPhotoItem) => {
     editingPhoto = photo;
     editReplacementFile = null;
-    editFirstInput.value = photo.firstName;
-    editLastInput.value = photo.lastName;
+    editCrop = normalizeCrop(photo);
+    editAuthorEl.textContent = `${photo.firstName} ${photo.lastName}`.trim();
     editMessageInput.value = photo.message ?? '';
-    editFileLabel.textContent = 'Mantener la foto actual o elegir otra';
+    editFileLabel.textContent = 'Foto actual · puedes ajustar el recorte o cambiarla';
     editErrorEl.hidden = true;
     editStatusEl.hidden = true;
     syncEditCount();
+    syncEditPreview();
     if (!editDialog.open) {
       editDialog.showModal();
     }
@@ -570,26 +844,21 @@ export function mountGuestPhotos(
     if (isMutating || !editingPhoto) return;
     editErrorEl.hidden = true;
 
-    const first = editFirstInput.value.trim();
-    const last = editLastInput.value.trim();
-    if (first.length < 2 || last.length < 2) {
-      editErrorEl.textContent = 'Escribe tu nombre y apellido (mínimo 2 letras cada uno).';
-      editErrorEl.hidden = false;
-      return;
-    }
-
     isMutating = true;
     editSubmitBtn.disabled = true;
     editCancelBtn.disabled = true;
     editCloseBtn.disabled = true;
+    editCropBtn.disabled = true;
     editStatusEl.textContent = 'Guardando cambios...';
     editStatusEl.hidden = false;
 
     try {
+      const safeCrop = normalizeCrop(editCrop);
       const fd = new FormData();
-      fd.set('firstName', first);
-      fd.set('lastName', last);
       fd.set('message', editMessageInput.value.trim());
+      fd.set('cropX', String(safeCrop.x));
+      fd.set('cropY', String(safeCrop.y));
+      fd.set('cropZoom', String(safeCrop.zoom));
       if (editReplacementFile) {
         const prepared = await prepareImageFile(editReplacementFile);
         fd.append('photo', prepared, prepared.name);
@@ -608,8 +877,6 @@ export function mountGuestPhotos(
         return;
       }
 
-      writeStored(STORAGE_FIRST_NAME, first);
-      writeStored(STORAGE_LAST_NAME, last);
       if (Array.isArray(data.photos)) {
         photos = data.photos;
       }
@@ -627,6 +894,7 @@ export function mountGuestPhotos(
       editSubmitBtn.disabled = false;
       editCancelBtn.disabled = false;
       editCloseBtn.disabled = false;
+      editCropBtn.disabled = false;
       editStatusEl.hidden = true;
     }
   });
@@ -699,6 +967,7 @@ export function mountGuestPhotos(
   const fileInput = dialog.querySelector<HTMLInputElement>('[data-upload-files]')!;
   const dropzone = dialog.querySelector<HTMLElement>('[data-upload-dropzone]')!;
   const previewGrid = dialog.querySelector<HTMLElement>('[data-upload-previews]')!;
+  const uploadCropHint = dialog.querySelector<HTMLElement>('[data-upload-crop-hint]')!;
   const statusEl = dialog.querySelector<HTMLElement>('[data-upload-status]')!;
   const errorEl = dialog.querySelector<HTMLElement>('[data-upload-error]')!;
   const submitBtn = dialog.querySelector<HTMLButtonElement>('[data-upload-submit]')!;
@@ -760,14 +1029,36 @@ export function mountGuestPhotos(
   const renderPreviews = () => {
     previewGrid.innerHTML = '';
     previewGrid.hidden = selected.length === 0;
+    uploadCropHint.hidden = selected.length === 0;
     for (const item of selected) {
       const card = document.createElement('div');
       card.className = 'upload-preview-item';
+
+      const cropBtn = document.createElement('button');
+      cropBtn.type = 'button';
+      cropBtn.className = 'upload-preview-crop';
+      cropBtn.dataset.uploadCropItem = item.id;
+      cropBtn.setAttribute('aria-label', `Ajustar recorte de ${item.file.name}`);
 
       const img = document.createElement('img');
       img.src = item.previewUrl;
       img.alt = item.file.name;
       img.className = 'upload-preview-thumb';
+      applyCropVars(img, item.crop);
+
+      const pill = document.createElement('span');
+      pill.className = 'upload-preview-crop-pill';
+      pill.textContent = item.customized ? 'Ajustado' : 'Recortar';
+
+      cropBtn.append(img, pill);
+      cropBtn.addEventListener('click', () => {
+        if (isUploading) return;
+        openCropModal(item.previewUrl, item.crop, (next) => {
+          item.crop = next;
+          item.customized = true;
+          renderPreviews();
+        });
+      });
 
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -782,7 +1073,7 @@ export function mountGuestPhotos(
         renderPreviews();
       });
 
-      card.append(img, removeBtn);
+      card.append(cropBtn, removeBtn);
       previewGrid.appendChild(card);
     }
     const labelSpan = submitBtn.querySelector('span');
@@ -815,6 +1106,8 @@ export function mountGuestPhotos(
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         file,
         previewUrl: URL.createObjectURL(file),
+        crop: { ...DEFAULT_CROP },
+        customized: false,
       });
     }
     fileInput.value = '';
@@ -928,6 +1221,10 @@ export function mountGuestPhotos(
       if (!unlocked) {
         fd.set('pin', pinInput.value.trim());
       }
+      fd.set(
+        'crops',
+        JSON.stringify(selected.map((s) => normalizeCrop(s.crop))),
+      );
       for (const file of preparedFiles) {
         fd.append('photos', file, file.name);
       }
@@ -1124,6 +1421,7 @@ export function mountGuestPhotos(
       img.decoding = 'async';
       if (photo.width) img.width = photo.width;
       if (photo.height) img.height = photo.height;
+      applyCropVars(img, normalizeCrop(photo));
       frame.appendChild(img);
 
       const badge = document.createElement('span');
