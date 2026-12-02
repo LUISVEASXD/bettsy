@@ -3,6 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const PAGES = ['/v2/'];
 
+const TINY_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAG0lEQVR42mP4z8BAEmIY1TCqYVTDCNSAIQAA/f8C/5W0l9sAAAAASUVORK5CYII=';
+
 async function mockExternalMaps(page: Page): Promise<void> {
   await page.route('https://www.google.com/maps**', (routeReq) =>
     routeReq.fulfill({
@@ -11,6 +14,100 @@ async function mockExternalMaps(page: Page): Promise<void> {
       body: '<html><body style="margin:0;background:#1a1a1a;color:#ccc;font:12px sans-serif;display:grid;place-items:center;height:100vh">Mapa Santa Birra</body></html>',
     }),
   );
+}
+
+interface MockPhotoItem {
+  id: string;
+  firstName: string;
+  lastName: string;
+  url: string;
+  width: number;
+  height: number;
+  uploadedAt: string;
+}
+
+async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]; unlocked: boolean }> {
+  const state = {
+    photos: [] as MockPhotoItem[],
+    unlocked: false,
+  };
+  await page.route('**/api/photos', async (routeReq) => {
+    const method = routeReq.request().method();
+    if (method === 'GET') {
+      await routeReq.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          uploadEnabled: true,
+          unlocked: state.unlocked,
+          photos: state.photos,
+        }),
+      });
+      return;
+    }
+    if (method === 'POST') {
+      const bodyStr = routeReq.request().postData() ?? '';
+      const hasPin = bodyStr.includes('4242');
+      if (!state.unlocked && !hasPin) {
+        await routeReq.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'PIN incorrecto. Pídeselo a Bettsy en el grupo.' }),
+        });
+        return;
+      }
+      state.unlocked = true;
+      const now = new Date().toISOString();
+      const added: MockPhotoItem[] = [
+        {
+          id: `mock-${state.photos.length + 1}`,
+          firstName: 'Camila',
+          lastName: 'Torres',
+          url: `/uploads/mock-${state.photos.length + 1}.jpg`,
+          width: 480,
+          height: 640,
+          uploadedAt: now,
+        },
+        {
+          id: `mock-${state.photos.length + 2}`,
+          firstName: 'Camila',
+          lastName: 'Torres',
+          url: `/uploads/mock-${state.photos.length + 2}.jpg`,
+          width: 480,
+          height: 640,
+          uploadedAt: now,
+        },
+      ];
+      state.photos = [...added, ...state.photos];
+      await routeReq.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unlocked: true,
+          added,
+          photos: state.photos,
+        }),
+      });
+      return;
+    }
+    await routeReq.continue();
+  });
+  await page.route('**/api/photos/lock', async (routeReq) => {
+    state.unlocked = false;
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ unlocked: false }),
+    });
+  });
+  await page.route('**/uploads/*.jpg', async (routeReq) => {
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: Buffer.from(TINY_PNG_BASE64, 'base64'),
+    });
+  });
+  return state;
 }
 
 for (const route of PAGES) {
@@ -28,6 +125,7 @@ for (const route of PAGES) {
     });
 
     await mockExternalMaps(page);
+    await mockGuestPhotosApi(page);
 
     const response = await page.goto(route, { waitUntil: 'networkidle' });
     expect(response?.ok()).toBe(true);
@@ -66,8 +164,11 @@ for (const route of PAGES) {
     expect(bodyText.toLowerCase()).not.toContain('piscina');
     expect(bodyText).not.toContain('Capítulos');
     expect(bodyText).not.toContain('Su mundo');
+    expect(bodyText).not.toContain('Postales');
     expect(bodyText).not.toContain('5 de diciembre');
     expect(bodyText).toContain('Sábado 12 de diciembre');
+    expect(bodyText).toContain('Fotos con Bettsy');
+    expect(bodyText).toContain('El álbum espera su primera foto');
 
     const rawHtml = await page.content();
     expect(rawHtml).not.toMatch(/593\s*9\d/);
@@ -76,6 +177,7 @@ for (const route of PAGES) {
   test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockExternalMaps(page);
+    await mockGuestPhotosApi(page);
     await page.goto(route, { waitUntil: 'networkidle' });
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -88,14 +190,16 @@ for (const route of PAGES) {
 
 test('root redirects to /v2/', async ({ page }) => {
   await mockExternalMaps(page);
+  await mockGuestPhotosApi(page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/v2\/$/);
 });
 
-test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, private /rsvp, .ics, lightbox) on /v2/', async ({
+test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, private /rsvp, .ics, lightbox, guest photo carousel & remembered PIN) on /v2/', async ({
   page,
 }) => {
   await mockExternalMaps(page);
+  await mockGuestPhotosApi(page);
   await page.goto('/v2/', { waitUntil: 'networkidle' });
 
   // Clean title & OG metadata with December 12 and without "Edición Bordeaux"
@@ -185,6 +289,46 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-lightbox-slug]').first().click();
   const dialog = page.locator('dialog.lightbox-dialog');
   await expect(dialog).toBeVisible();
-  await page.locator('.lightbox-close').click();
+  await dialog.locator('.lightbox-close').click();
   await expect(dialog).toBeHidden();
+
+  // 5) Guest photos carousel is at the bottom (after #confirmar), starts empty, supports multi-photo upload & remembers Name/Surname/PIN across reloads
+  const confirmarBox = await page.locator('#confirmar').boundingBox();
+  const fotosBox = await page.locator('#fotos').boundingBox();
+  expect(confirmarBox).toBeTruthy();
+  expect(fotosBox).toBeTruthy();
+  expect(fotosBox!.y).toBeGreaterThan(confirmarBox!.y);
+
+  await expect(page.locator('.photos-empty')).toBeVisible();
+  await page.locator('[data-photos-open-empty]').click();
+  const uploadDialog = page.locator('dialog.upload-dialog');
+  await expect(uploadDialog).toBeVisible();
+
+  await page.locator('[data-upload-first]').fill('Camila');
+  await page.locator('[data-upload-last]').fill('Torres');
+  await page.locator('[data-upload-pin]').fill('4242');
+
+  const pngBuf = Buffer.from(TINY_PNG_BASE64, 'base64');
+  await page.locator('[data-upload-files]').setInputFiles([
+    { name: 'bettsy-1.png', mimeType: 'image/png', buffer: pngBuf },
+    { name: 'bettsy-2.png', mimeType: 'image/png', buffer: pngBuf },
+  ]);
+  await expect(page.locator('.upload-preview-item')).toHaveCount(2);
+
+  await page.locator('[data-upload-submit]').click();
+  await expect(uploadDialog).toBeHidden();
+  await expect(page.locator('.photos-carousel')).toBeVisible();
+  await expect(page.locator('.photos-slide')).toHaveCount(2);
+  await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
+
+  // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('.photos-slide')).toHaveCount(2);
+  await page.locator('[data-photos-open-header]').click();
+  await expect(uploadDialog).toBeVisible();
+  await expect(page.locator('[data-upload-first]')).toHaveValue('Camila');
+  await expect(page.locator('[data-upload-last]')).toHaveValue('Torres');
+  await expect(page.locator('[data-pin-remembered]')).toBeVisible();
+  await page.locator('[data-upload-cancel]').click();
+  await expect(uploadDialog).toBeHidden();
 });

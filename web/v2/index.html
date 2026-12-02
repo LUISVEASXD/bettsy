@@ -16,9 +16,9 @@
         <span class="bx-top-meta">Cumpleaños · 12.12.2026</span>
         <nav class="bx-nav" aria-label="Secciones de la invitación">
           <a href="#invitacion">Invitación</a>
-          <a href="#momentos">Postales</a>
           <a href="#quiz">Quiz</a>
           <a href="#confirmar">Confirmar</a>
+          <a href="#fotos">Fotos</a>
         </nav>
         <div class="bx-top-right" aria-hidden="true"></div>
       </div>
@@ -132,6 +132,8 @@
               </div>
             </div>
 
+            <!--BETTSY_PR_BLOCK-->
+
             <div class="map-shell bx-map" data-map-widget>
               <iframe
                 class="map-frame"
@@ -188,41 +190,6 @@
               </button>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- Curated 4-photo strip from imgUSAR (Salinas + noche) -->
-      <section class="bx-section" id="momentos">
-        <div class="bx-section-head">
-          <h2 class="bx-section-title">
-            <span>Postales</span>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
-            </svg>
-          </h2>
-          <p class="bx-section-sub">Toca cualquier foto para ampliarla.</p>
-        </div>
-
-        <div class="bx-moments-grid">
-          <button type="button" class="photo-trigger bx-moment-card gallery-reveal" data-lightbox-slug="silueta-sol">
-            <span class="bx-moment-frame">{{photo slug="silueta-sol" sizes="(max-width: 640px) 46vw, 24vw" class="bx-moment-img"}}</span>
-            <span class="bx-moment-label">Salinas · Atardecer</span>
-          </button>
-
-          <button type="button" class="photo-trigger bx-moment-card gallery-reveal" data-lightbox-slug="silueta-baile">
-            <span class="bx-moment-frame">{{photo slug="silueta-baile" sizes="(max-width: 640px) 46vw, 24vw" class="bx-moment-img"}}</span>
-            <span class="bx-moment-label">Salinas · Frente al mar</span>
-          </button>
-
-          <button type="button" class="photo-trigger bx-moment-card gallery-reveal" data-lightbox-slug="escalera-sonrisa">
-            <span class="bx-moment-frame">{{photo slug="escalera-sonrisa" sizes="(max-width: 640px) 46vw, 24vw" class="bx-moment-img"}}</span>
-            <span class="bx-moment-label">Entre risas</span>
-          </button>
-
-          <button type="button" class="photo-trigger bx-moment-card gallery-reveal" data-lightbox-slug="selfie-lentes">
-            <span class="bx-moment-frame">{{photo slug="selfie-lentes" sizes="(max-width: 640px) 46vw, 24vw" class="bx-moment-img"}}</span>
-            <span class="bx-moment-label">De noche</span>
-          </button>
         </div>
       </section>
 
@@ -340,6 +307,30 @@
             </button>
           </div>
         </div>
+      </section>
+
+      <!-- Guest Photos Carousel (placed last, starts empty until guests upload) -->
+      <section class="bx-section bx-photos-section gallery-reveal" id="fotos" data-photos-root>
+        <div class="bx-section-head bx-photos-head">
+          <div>
+            <h2 class="bx-section-title">
+              <span>Fotos con Bettsy</span>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
+              </svg>
+            </h2>
+            <p class="bx-section-sub" data-photos-count>Álbum abierto para los recuerdos de la noche.</p>
+          </div>
+          <button type="button" class="bx-pill-btn bx-pill-btn-solid" data-photos-open-header hidden>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Subir fotos</span>
+          </button>
+        </div>
+
+        <p class="photos-banner" role="status" aria-live="polite" data-photos-banner hidden></p>
+        <div data-photos-stage></div>
       </section>
     </main>
 

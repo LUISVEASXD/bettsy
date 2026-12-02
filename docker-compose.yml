@@ -11,6 +11,8 @@ services:
       - "127.0.0.1:${PORT:-8081}:8080"
     env_file:
       - .env
+    volumes:
+      - "${UPLOADS_HOST_DIR:-../bettsy-uploads}:/data/uploads"
     environment:
       PORT: "8080"
     restart: unless-stopped

@@ -49,6 +49,12 @@ func main() {
 		StaticDir:      *staticDir,
 		ContentFile:    *contentFile,
 		WhatsAppNumber: os.Getenv("WHATSAPP_NUMBER"),
+		PRLabel:        os.Getenv("PR_LABEL"),
+		PRName:         os.Getenv("PR_NAME"),
+		PRPhone:        os.Getenv("PR_PHONE"),
+		UploadDir:      os.Getenv("UPLOAD_DIR"),
+		UploadPIN:      os.Getenv("UPLOAD_PIN"),
+		SessionSecret:  os.Getenv("SESSION_SECRET"),
 		Logger:         log.Default(),
 	})
 	if err != nil {
@@ -59,8 +65,8 @@ func main() {
 		Addr:              ":" + *port,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		ReadTimeout:       45 * time.Second,
+		WriteTimeout:      45 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

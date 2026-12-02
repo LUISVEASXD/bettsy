@@ -1,6 +1,6 @@
 import type { ImageManifest, PhotoMeta } from './types';
 
-function enableClosedByFallback(dialog: HTMLDialogElement): void {
+export function enableClosedByFallback(dialog: HTMLDialogElement, canDismiss?: () => boolean): void {
   if ('closedBy' in HTMLDialogElement.prototype) return;
 
   const isOutside = (e: PointerEvent) => {
@@ -13,16 +13,25 @@ function enableClosedByFallback(dialog: HTMLDialogElement): void {
     pressedOutside = isOutside(e);
   });
   dialog.addEventListener('pointerup', (e) => {
-    if (pressedOutside && isOutside(e)) {
+    if (pressedOutside && isOutside(e) && (!canDismiss || canDismiss())) {
       dialog.close();
     }
   });
 }
 
-export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): void {
-  const triggers = document.querySelectorAll<HTMLElement>('[data-lightbox-slug]');
-  if (triggers.length === 0) return;
+export interface LightboxController {
+  openImage(opts: {
+    src: string;
+    alt: string;
+    title: string;
+    caption: string;
+    width?: number;
+    height?: number;
+  }): void;
+}
 
+export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): LightboxController {
+  const triggers = document.querySelectorAll<HTMLElement>('[data-lightbox-slug]');
   const photoMap = new Map(photos.map((p) => [p.slug, p]));
   const base = import.meta.env.BASE_URL.endsWith('/')
     ? import.meta.env.BASE_URL
@@ -97,10 +106,31 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): voi
     }
   };
 
+  const openImage: LightboxController['openImage'] = (opts) => {
+    mediaHost.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = opts.src;
+    img.alt = opts.alt;
+    if (opts.width) img.width = opts.width;
+    if (opts.height) img.height = opts.height;
+    img.decoding = 'async';
+    img.className = 'lightbox-img';
+    mediaHost.appendChild(img);
+
+    titleEl.textContent = opts.title;
+    captionEl.textContent = opts.caption;
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+  };
+
   triggers.forEach((el) => {
     el.addEventListener('click', () => {
       const slug = el.dataset.lightboxSlug;
       if (slug) openPhoto(slug);
     });
   });
+
+  return { openImage };
 }

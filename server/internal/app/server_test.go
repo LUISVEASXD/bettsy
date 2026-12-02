@@ -1,9 +1,14 @@
 package app
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,10 +21,11 @@ import (
 func setupTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 	dir := t.TempDir()
+	uploadDir := t.TempDir()
 
 	files := map[string]string{
 		"index.html":        "<!doctype html><html><body>Redirect</body></html>",
-		"v2/index.html":     "<!doctype html><html><body>V2 Bordeaux</body></html>",
+		"v2/index.html":     "<!doctype html><html><body>V2 <!--BETTSY_PR_BLOCK--></body></html>",
 		"assets/app-123.js": "console.log('bettsy');",
 		"img/test-640.webp": "RIFFFAKEWEBP",
 	}
@@ -49,11 +55,72 @@ func setupTestHandler(t *testing.T) http.Handler {
 		StaticDir:      dir,
 		ContentFile:    contentPath,
 		WhatsAppNumber: "+593 90 000 0000",
+		PRLabel:        "Reservas e información",
+		PRName:         "PR Prueba",
+		PRPhone:        "0900000001",
+		UploadDir:      uploadDir,
+		UploadPIN:      "4242",
+		SessionSecret:  "test-secret-key",
 	})
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
 	return h
+}
+
+func makeTestPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.Set(x, y, color.RGBA{R: 110, G: 27, B: 39, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func buildPhotoUploadReq(
+	t *testing.T,
+	firstName, lastName, pin string,
+	files map[string][]byte,
+	cookies []*http.Cookie,
+	remoteIP string,
+) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if firstName != "" {
+		_ = mw.WriteField("firstName", firstName)
+	}
+	if lastName != "" {
+		_ = mw.WriteField("lastName", lastName)
+	}
+	if pin != "" {
+		_ = mw.WriteField("pin", pin)
+	}
+	for name, data := range files {
+		part, err := mw.CreateFormFile("photos", name)
+		if err != nil {
+			t.Fatalf("create form file: %v", err)
+		}
+		if _, err := part.Write(data); err != nil {
+			t.Fatalf("write form file: %v", err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatalf("close multipart: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/photos", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.RemoteAddr = remoteIP + ":55555"
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	return req
 }
 
 func TestHealthz(t *testing.T) {
@@ -238,5 +305,147 @@ func TestVersionRedirectsAndNotFound(t *testing.T) {
 		if rec404.Code != http.StatusNotFound {
 			t.Fatalf("expected 404 for %s, got %d", p, rec404.Code)
 		}
+	}
+}
+
+func TestPRBlockServerInjection(t *testing.T) {
+	h := setupTestHandler(t)
+	req := httptest.NewRequest(http.MethodGet, "/v2/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, prBlockMarker) {
+		t.Fatalf("expected marker to be replaced, still present in %s", body)
+	}
+	if !strings.Contains(body, "PR: PR Prueba") || !strings.Contains(body, `href="tel:0900000001"`) {
+		t.Fatalf("expected PR block in /v2/, got %s", body)
+	}
+}
+
+func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
+	h := setupTestHandler(t)
+
+	// 1) Initial empty gallery
+	getReq := httptest.NewRequest(http.MethodGet, "/api/photos", nil)
+	getRec := httptest.NewRecorder()
+	h.ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", getRec.Code)
+	}
+	var initial struct {
+		UploadEnabled bool         `json:"uploadEnabled"`
+		Unlocked      bool         `json:"unlocked"`
+		Photos        []GuestPhoto `json:"photos"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &initial); err != nil {
+		t.Fatalf("unmarshal initial photos: %v", err)
+	}
+	if !initial.UploadEnabled || initial.Unlocked || len(initial.Photos) != 0 {
+		t.Fatalf("unexpected initial state: %+v", initial)
+	}
+
+	pngBytes := makeTestPNG(t, 48, 64)
+
+	// 2) Wrong PIN rejected (401)
+	badPinReq := buildPhotoUploadReq(t, "Camila", "Torres", "9999", map[string][]byte{"a.png": pngBytes}, nil, "203.0.113.20")
+	badPinRec := httptest.NewRecorder()
+	h.ServeHTTP(badPinRec, badPinReq)
+	if badPinRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on wrong PIN, got %d: %s", badPinRec.Code, badPinRec.Body.String())
+	}
+
+	// 3) Fake image rejected (400)
+	fakeImgReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", map[string][]byte{"fake.jpg": []byte("not-an-image")}, nil, "203.0.113.20")
+	fakeImgRec := httptest.NewRecorder()
+	h.ServeHTTP(fakeImgRec, fakeImgReq)
+	if fakeImgRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on fake image, got %d: %s", fakeImgRec.Code, fakeImgRec.Body.String())
+	}
+
+	// 4) Valid multi-photo upload (2 images) with PIN -> 201 + persistent HttpOnly cookie
+	okReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", map[string][]byte{
+		"one.png": pngBytes,
+		"two.png": pngBytes,
+	}, nil, "203.0.113.21")
+	okRec := httptest.NewRecorder()
+	h.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on valid upload, got %d: %s", okRec.Code, okRec.Body.String())
+	}
+	resCookies := okRec.Result().Cookies()
+	var pinCookie *http.Cookie
+	for _, c := range resCookies {
+		if c.Name == pinCookieName {
+			pinCookie = c
+		}
+	}
+	if pinCookie == nil || !pinCookie.HttpOnly || pinCookie.MaxAge != pinCookieMaxAgeSecs {
+		t.Fatalf("expected persistent HttpOnly PIN cookie, got %+v", pinCookie)
+	}
+
+	var uploadResp struct {
+		Unlocked bool         `json:"unlocked"`
+		Added    []GuestPhoto `json:"added"`
+		Photos   []GuestPhoto `json:"photos"`
+	}
+	if err := json.Unmarshal(okRec.Body.Bytes(), &uploadResp); err != nil {
+		t.Fatalf("unmarshal upload response: %v", err)
+	}
+	if !uploadResp.Unlocked || len(uploadResp.Added) != 2 || len(uploadResp.Photos) != 2 {
+		t.Fatalf("unexpected upload response: %+v", uploadResp)
+	}
+
+	// 5) Served JPEG image + path traversal blocked
+	imgReq := httptest.NewRequest(http.MethodGet, uploadResp.Added[0].URL, nil)
+	imgRec := httptest.NewRecorder()
+	h.ServeHTTP(imgRec, imgReq)
+	if imgRec.Code != http.StatusOK || imgRec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("expected 200 image/jpeg for uploaded photo, got %d %q", imgRec.Code, imgRec.Header().Get("Content-Type"))
+	}
+
+	for _, badPath := range []string{"/uploads/nested/a.jpg", "/uploads/bad.json", "/uploads/..jpg"} {
+		travReq := httptest.NewRequest(http.MethodGet, badPath, nil)
+		travRec := httptest.NewRecorder()
+		h.ServeHTTP(travRec, travReq)
+		if travRec.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 for %s, got %d", badPath, travRec.Code)
+		}
+	}
+
+	// 6) Follow-up upload WITHOUT pin field using only remembered cookie succeeds (201)
+	againReq := buildPhotoUploadReq(t, "Camila", "Torres", "", map[string][]byte{"three.png": pngBytes}, []*http.Cookie{pinCookie}, "203.0.113.21")
+	againRec := httptest.NewRecorder()
+	h.ServeHTTP(againRec, againReq)
+	if againRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 with remembered cookie, got %d: %s", againRec.Code, againRec.Body.String())
+	}
+
+	// 7) Lock endpoint clears cookie
+	lockReq := httptest.NewRequest(http.MethodPost, "/api/photos/lock", nil)
+	lockReq.AddCookie(pinCookie)
+	lockRec := httptest.NewRecorder()
+	h.ServeHTTP(lockRec, lockReq)
+	if lockRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on lock, got %d", lockRec.Code)
+	}
+
+	// 8) PIN brute-force rate limit (6 failed attempts -> 7th returns 429)
+	for i := 0; i < 6; i++ {
+		r := buildPhotoUploadReq(t, "Test", "User", "0000", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: expected 401, got %d", i+1, w.Code)
+		}
+	}
+	lockedReq := buildPhotoUploadReq(t, "Test", "User", "4242", map[string][]byte{"a.png": pngBytes}, nil, "198.51.100.88")
+	lockedRec := httptest.NewRecorder()
+	h.ServeHTTP(lockedRec, lockedReq)
+	if lockedRec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 after 6 failed PIN attempts, got %d", lockedRec.Code)
 	}
 }

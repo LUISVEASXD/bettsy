@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net"
@@ -24,11 +25,17 @@ type Config struct {
 	StaticDir      string
 	ContentFile    string
 	WhatsAppNumber string
+	PRLabel        string
+	PRName         string
+	PRPhone        string
+	UploadDir      string
+	UploadPIN      string
+	SessionSecret  string
 	Logger         *log.Logger
 }
 
 const cspHeader = "default-src 'self'; " +
-	"img-src 'self' data:; " +
+	"img-src 'self' data: blob:; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"script-src 'self'; " +
 	"font-src 'self' data:; " +
@@ -38,6 +45,8 @@ const cspHeader = "default-src 'self'; " +
 	"connect-src 'self'; " +
 	"base-uri 'none'; " +
 	"form-action 'self'"
+
+const prBlockMarker = "<!--BETTSY_PR_BLOCK-->"
 
 type ipRateLimiter struct {
 	mu      sync.Mutex
@@ -132,6 +141,12 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	}
 	waDigits := sanitizePhoneDigits(cfg.WhatsAppNumber)
 	rsvpLimiter := newIPRateLimiter(20)
+	prBlockHTML := renderPRBlockHTML(cfg.PRLabel, cfg.PRName, cfg.PRPhone)
+
+	photos, err := newPhotoStore(cfg.UploadDir, cfg.UploadPIN, cfg.SessionSecret)
+	if err != nil {
+		return nil, err
+	}
 
 	logger := cfg.Logger
 	if logger == nil {
@@ -155,6 +170,19 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(eventBytes)
+	})
+
+	mux.HandleFunc("GET /api/photos", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleGetPhotos(w, r)
+	})
+	mux.HandleFunc("POST /api/photos", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleUploadPhotos(w, r)
+	})
+	mux.HandleFunc("POST /api/photos/lock", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleLockPin(w, r)
+	})
+	mux.HandleFunc("GET /uploads/", func(w http.ResponseWriter, r *http.Request) {
+		photos.handleServeUpload(w, r)
 	})
 
 	mux.HandleFunc("GET /rsvp", func(w http.ResponseWriter, r *http.Request) {
@@ -210,10 +238,18 @@ func NewHandler(cfg Config) (http.Handler, error) {
 			return
 		}
 		if info.IsDir() {
-			if _, idxErr := os.Stat(filepath.Join(target, "index.html")); idxErr != nil {
+			indexFile := filepath.Join(target, "index.html")
+			if _, idxErr := os.Stat(indexFile); idxErr != nil {
 				http.NotFound(w, r)
 				return
 			}
+			if prBlockHTML != "" && (cleanPath == "/v2" || strings.HasSuffix(cleanPath, "/v2")) {
+				serveInjectedHTML(w, r, indexFile, prBlockHTML)
+				return
+			}
+		} else if prBlockHTML != "" && cleanPath == "/v2/index.html" {
+			serveInjectedHTML(w, r, target, prBlockHTML)
+			return
 		}
 
 		fileServer.ServeHTTP(w, r)
@@ -224,6 +260,61 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	h = securityHeadersMiddleware(h)
 	h = loggingMiddleware(logger, h)
 	return h, nil
+}
+
+func renderPRBlockHTML(label, name, phone string) string {
+	cleanName := strings.TrimSpace(name)
+	cleanPhone := strings.TrimSpace(phone)
+	if cleanName == "" && cleanPhone == "" {
+		return ""
+	}
+	cleanLabel := strings.TrimSpace(label)
+	if cleanLabel == "" {
+		cleanLabel = "Reservas e información"
+	}
+	digits := sanitizePhoneDigits(cleanPhone)
+	var b strings.Builder
+	b.WriteString(`<div class="bx-pr-card" data-pr-card>`)
+	b.WriteString(`<div class="bx-pr-main">`)
+	b.WriteString(`<svg class="bx-tile-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`)
+	b.WriteString(`<div>`)
+	b.WriteString(`<span class="bx-pr-label">` + html.EscapeString(cleanLabel) + `</span>`)
+	if cleanName != "" {
+		b.WriteString(`<strong class="bx-tile-value">PR: ` + html.EscapeString(cleanName) + `</strong>`)
+	}
+	b.WriteString(`</div></div>`)
+	if cleanPhone != "" {
+		if digits != "" {
+			b.WriteString(`<a class="bx-pr-phone" href="tel:` + html.EscapeString(digits) + `">`)
+		} else {
+			b.WriteString(`<span class="bx-pr-phone">`)
+		}
+		b.WriteString(`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`)
+		b.WriteString(`<span>` + html.EscapeString(cleanPhone) + `</span>`)
+		if digits != "" {
+			b.WriteString(`</a>`)
+		} else {
+			b.WriteString(`</span>`)
+		}
+	}
+	b.WriteString(`</div>`)
+	return b.String()
+}
+
+func serveInjectedHTML(w http.ResponseWriter, r *http.Request, filePath, prBlockHTML string) {
+	raw, err := os.ReadFile(filePath)
+	if err != nil {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
+	rendered := strings.Replace(string(raw), prBlockMarker, prBlockHTML, 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = io.WriteString(w, rendered)
 }
 
 func loadSanitizedEvent(contentFile string) ([]byte, error) {

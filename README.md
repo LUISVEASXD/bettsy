@@ -34,14 +34,18 @@ bettsy/
 
 ## Privacidad y configuración (`.env`)
 
-El número real de WhatsApp **nunca** se guarda en el repositorio ni se incrusta en el HTML/JS estático. El servidor Go lee `WHATSAPP_NUMBER` desde una variable de entorno privada y redirige desde `/rsvp?text=...`:
+Ningún teléfono, PIN ni credencial de almacenamiento se guarda en el repositorio ni en el HTML/JS estático. El servidor Go lee los secretos desde variables de entorno privadas:
 
 1. Copia `.env.example` a `.env` en el servidor (`.env` está excluido en `.gitignore` y `.dockerignore`):
    ```bash
    cp .env.example .env
    chmod 600 .env
    ```
-2. Configura `WHATSAPP_NUMBER` (solo dígitos en formato internacional, sin `+`) y opcionalmente `SITE_URL`.
+2. Configura las variables privadas en `.env`:
+   - `WHATSAPP_NUMBER`: dígitos internacionales del WhatsApp para el redirect privado `/rsvp?text=...`.
+   - `PR_LABEL`, `PR_NAME`, `PR_PHONE`: datos del PR del local, inyectados en runtime al servir `/v2/`.
+   - `UPLOAD_DIR`, `UPLOAD_PIN`, `SESSION_SECRET`: álbum de fotos de invitados (`/api/photos`) con PIN de 4 dígitos, cookie `HttpOnly` persistente, bloqueo anti-fuerza bruta y re-codificación JPEG sin EXIF.
+   - Respaldo en la nube: el contenedor web **no** monta credenciales de `rclone`; un watcher `systemd` en el host sincroniza la carpeta montada hacia Google Drive de forma aislada.
 3. Textos, preguntas del quiz y horarios viven en [`content/event.json`](content/event.json). Las ediciones alternativas (`web/v1/` y `web/v3/`) se conservan en el código fuente, pero la compilación de producción publica únicamente `/v2/` (usa `ALL_EDITIONS=1` si deseas compilar todas en local).
 
 ## Comandos principales

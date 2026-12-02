@@ -98,7 +98,6 @@
   background: rgba(227, 195, 173, 0.08);
 }
 
-.bx-moment-frame picture,
 .bx-seated-frame picture,
 .bx-zoo-frame picture {
   display: block;
@@ -443,6 +442,57 @@
   cursor: pointer;
 }
 
+/* Mandatory PR / Reservations info card injected from server .env */
+.bx-pr-card {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid rgba(227, 195, 173, 0.28);
+  background: linear-gradient(135deg, rgba(110, 27, 39, 0.24) 0%, var(--surface) 100%);
+}
+
+.bx-pr-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.bx-pr-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--nude);
+}
+
+.bx-pr-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 195, 173, 0.44);
+  background: rgba(20, 11, 13, 0.65);
+  color: var(--nude);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+a.bx-pr-phone:hover {
+  background: var(--nude);
+  color: var(--bg);
+  border-color: var(--nude);
+}
+
 .bx-map {
   margin-top: 0.95rem;
   border-radius: 6px;
@@ -471,41 +521,12 @@
   color: var(--nude);
 }
 
-/* Postales 4-photo strip */
-.bx-moments-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+.bx-photos-head {
+  align-items: center;
 }
 
-.bx-moment-card {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.bx-moment-frame {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 3 / 4;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-}
-
-.bx-moment-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 24%;
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.bx-moment-card:hover .bx-moment-img {
-  transform: scale(1.03);
-}
-
-.bx-moment-label {
-  font-size: 0.86rem;
-  color: var(--ink-muted);
+.bx-photos-head .bx-section-sub {
+  margin-top: 0.3rem;
 }
 
 /* Closing RSVP paired with sofa-noche (sentada) in full natural color */
@@ -698,11 +719,6 @@
     grid-row: 1;
     justify-content: flex-end;
     padding-bottom: 1.5rem;
-  }
-
-  .bx-moments-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.25rem;
   }
 
   .bx-closing-grid {

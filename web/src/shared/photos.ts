@@ -1,0 +1,958 @@
+import { enableClosedByFallback, type LightboxController } from './lightbox';
+
+export interface GuestPhotoItem {
+  id: string;
+  firstName: string;
+  lastName: string;
+  url: string;
+  width: number;
+  height: number;
+  uploadedAt: string;
+}
+
+interface PhotosApiResponse {
+  uploadEnabled?: boolean;
+  unlocked?: boolean;
+  photos?: GuestPhotoItem[];
+  added?: GuestPhotoItem[];
+  error?: string;
+}
+
+const STORAGE_FIRST_NAME = 'bettsy_album_first_name_v1';
+const STORAGE_LAST_NAME = 'bettsy_album_last_name_v1';
+const MAX_FILES_PER_UPLOAD = 8;
+const MAX_IMAGE_DIMENSION = 1920;
+
+interface SelectedPhoto {
+  id: string;
+  file: File;
+  previewUrl: string;
+}
+
+function readStored(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    if (value.trim()) {
+      window.localStorage.setItem(key, value.trim());
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function formatPhotoDate(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('es-EC', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(dt);
+  } catch {
+    return '';
+  }
+}
+
+async function prepareImageFile(file: File): Promise<File> {
+  // Compress/convert large camera shots client-side into crisp JPEG <=1920px for fast mobile upload
+  if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const { width, height } = bitmap;
+    const needsResize = Math.max(width, height) > MAX_IMAGE_DIMENSION;
+    const isStandardJpeg = file.type === 'image/jpeg' && file.size <= 1_800_000 && !needsResize;
+    if (isStandardJpeg) {
+      bitmap.close();
+      return file;
+    }
+
+    const scale = needsResize ? MAX_IMAGE_DIMENSION / Math.max(width, height) : 1;
+    const targetW = Math.max(16, Math.round(width * scale));
+    const targetH = Math.max(16, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmap.close();
+      return file;
+    }
+    ctx.drawImage(bitmap, 0, 0, targetW, targetH);
+    bitmap.close();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.86),
+    );
+    if (!blob || blob.size === 0) {
+      return file;
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'foto';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+function linkFieldError(input: HTMLInputElement, shown: boolean): void {
+  const errorId = input.dataset.error;
+  if (!errorId) return;
+  const ids = (input.getAttribute('aria-describedby') || '')
+    .split(/\s+/)
+    .filter((id) => id && id !== errorId);
+  if (shown) ids.push(errorId);
+  if (ids.length > 0) input.setAttribute('aria-describedby', ids.join(' '));
+  else input.removeAttribute('aria-describedby');
+}
+
+function wireAfterInteractionValidation(form: HTMLFormElement): { resetAll: () => void } {
+  const supportsUserInvalid =
+    typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('selector(:user-invalid)');
+  const dirty = new WeakMap<HTMLInputElement, { interacted: boolean; blurred: boolean }>();
+
+  const syncField = (input: HTMLInputElement, forceShow = false) => {
+    if (input.disabled || input.type === 'file') return;
+    const isInvalid = supportsUserInvalid
+      ? input.matches(':user-invalid') || (forceShow && !input.validity.valid)
+      : !input.validity.valid && (forceShow || Boolean(dirty.get(input)?.blurred));
+
+    if (!supportsUserInvalid) {
+      input.classList.toggle('user-invalid-fallback', isInvalid);
+    }
+    input.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+    linkFieldError(input, isInvalid);
+  };
+
+  const textInputs = () =>
+    Array.from(form.querySelectorAll<HTMLInputElement>('input[type="text"], input[type="password"]'));
+
+  textInputs().forEach((el) => {
+    el.setAttribute('aria-invalid', 'false');
+  });
+
+  form.addEventListener(
+    'blur',
+    (e) => {
+      const target = e.target as HTMLInputElement | null;
+      if (!target || target.tagName !== 'INPUT') return;
+      const st = dirty.get(target) ?? { interacted: false, blurred: false };
+      st.blurred = true;
+      dirty.set(target, st);
+      if (st.interacted) syncField(target);
+    },
+    true,
+  );
+
+  form.addEventListener('input', (e) => {
+    const target = e.target as HTMLInputElement | null;
+    if (!target || target.tagName !== 'INPUT') return;
+    const st = dirty.get(target) ?? { interacted: false, blurred: false };
+    st.interacted = true;
+    dirty.set(target, st);
+    syncField(target);
+  });
+
+  form.addEventListener(
+    'invalid',
+    (e) => {
+      const target = e.target as HTMLInputElement | null;
+      if (!target || target.tagName !== 'INPUT') return;
+      dirty.set(target, { interacted: true, blurred: true });
+      syncField(target, true);
+    },
+    true,
+  );
+
+  return {
+    resetAll: () => {
+      textInputs().forEach((el) => {
+        dirty.delete(el);
+        el.classList.remove('user-invalid-fallback');
+        el.setAttribute('aria-invalid', 'false');
+        linkFieldError(el, false);
+      });
+    },
+  };
+}
+
+export function mountGuestPhotos(
+  root: HTMLElement | null,
+  lightbox: LightboxController | null,
+): void {
+  if (!root) return;
+
+  const base = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`;
+  const apiUrl = `${base}api/photos`;
+  const lockUrl = `${base}api/photos/lock`;
+
+  const countEl = root.querySelector<HTMLElement>('[data-photos-count]');
+  const headerActionBtn = root.querySelector<HTMLButtonElement>('[data-photos-open-header]');
+  const stageEl = root.querySelector<HTMLElement>('[data-photos-stage]');
+  const feedbackEl = root.querySelector<HTMLElement>('[data-photos-banner]');
+  if (!stageEl) return;
+
+  let photos: GuestPhotoItem[] = [];
+  let unlocked = false;
+  let uploadEnabled = true;
+  let isUploading = false;
+  let selected: SelectedPhoto[] = [];
+
+  // Build native <dialog closedby="any"> upload modal once
+  const dialog = document.createElement('dialog');
+  dialog.className = 'upload-dialog';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-labelledby', 'upload-dialog-title');
+  dialog.innerHTML = `
+    <div class="upload-dialog-inner">
+      <div class="upload-dialog-head">
+        <div>
+          <h3 id="upload-dialog-title" class="upload-dialog-title">Subir fotos con Bettsy</h3>
+          <p class="upload-dialog-sub">Elige una o varias fotos. Tu nombre y acceso quedan recordados en este navegador.</p>
+        </div>
+        <button type="button" class="lightbox-close" data-upload-close aria-label="Cerrar ventana de subida">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="upload-form" data-upload-form novalidate>
+        <div class="upload-name-grid">
+          <div class="upload-field">
+            <label class="rsvp-field-label" for="guest-first-name">Nombre</label>
+            <input
+              id="guest-first-name"
+              name="firstName"
+              type="text"
+              class="upload-input"
+              autocomplete="given-name"
+              required
+              minlength="2"
+              maxlength="40"
+              placeholder="Ej. Camila"
+              data-error="guest-first-name-err"
+              data-upload-first
+              autofocus
+            />
+            <span id="guest-first-name-err" class="upload-field-error">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>Escribe tu nombre (mínimo 2 letras).</span>
+            </span>
+          </div>
+
+          <div class="upload-field">
+            <label class="rsvp-field-label" for="guest-last-name">Apellido</label>
+            <input
+              id="guest-last-name"
+              name="lastName"
+              type="text"
+              class="upload-input"
+              autocomplete="family-name"
+              required
+              minlength="2"
+              maxlength="40"
+              placeholder="Ej. Torres"
+              data-error="guest-last-name-err"
+              data-upload-last
+            />
+            <span id="guest-last-name-err" class="upload-field-error">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>Escribe tu apellido (mínimo 2 letras).</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="upload-field" data-pin-input-wrap>
+          <label class="rsvp-field-label" for="guest-upload-pin">PIN de invitación</label>
+          <span id="guest-pin-hint" class="upload-hint">4 dígitos numéricos — se recuerda en este dispositivo tras tu primera subida.</span>
+          <div class="upload-pin-row">
+            <input
+              id="guest-upload-pin"
+              name="pin"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]{4}"
+              minlength="4"
+              maxlength="4"
+              autocomplete="one-time-code"
+              required
+              placeholder="••••"
+              class="upload-input upload-pin-input"
+              aria-describedby="guest-pin-hint"
+              data-error="guest-pin-err"
+              data-upload-pin
+            />
+            <button type="button" class="upload-pin-toggle" data-pin-toggle aria-label="Mostrar PIN" aria-pressed="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+          <span id="guest-pin-err" class="upload-field-error">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span>Ingresa los 4 números del PIN de invitación.</span>
+          </span>
+        </div>
+
+        <div class="upload-pin-remembered" data-pin-remembered hidden>
+          <div class="upload-pin-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+            <span>PIN verificado y recordado en este navegador</span>
+          </div>
+          <button type="button" class="upload-pin-forget" data-pin-forget>Cambiar PIN</button>
+        </div>
+
+        <div class="upload-field">
+          <span class="rsvp-field-label">Fotografías (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
+          <label class="upload-dropzone" data-upload-dropzone>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              class="sr-only"
+              data-upload-files
+            />
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <circle cx="8.5" cy="10" r="1.5" />
+              <path d="M21 15l-4.5-4.5L9 18" />
+            </svg>
+            <span class="upload-dropzone-title">Toca para elegir una o varias fotos</span>
+            <span class="upload-dropzone-meta">JPG, PNG o fotos del celular · Se optimizan automáticamente</span>
+          </label>
+          <div class="upload-preview-grid" data-upload-previews hidden></div>
+        </div>
+
+        <p class="upload-form-status" role="status" aria-live="polite" data-upload-status hidden></p>
+        <p class="upload-form-error" role="alert" data-upload-error hidden></p>
+
+        <div class="upload-actions">
+          <button type="button" class="bx-pill-btn" data-upload-cancel>Cancelar</button>
+          <button type="submit" class="bx-pill-btn bx-pill-btn-solid" data-upload-submit>
+            <span>Subir fotos</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(dialog);
+  enableClosedByFallback(dialog, () => !isUploading);
+
+  dialog.addEventListener('cancel', (e) => {
+    if (isUploading) {
+      e.preventDefault();
+    }
+  });
+  dialog.addEventListener('close', () => {
+    dialog.returnValue = '';
+  });
+
+  const form = dialog.querySelector<HTMLFormElement>('[data-upload-form]')!;
+  const firstInput = dialog.querySelector<HTMLInputElement>('[data-upload-first]')!;
+  const lastInput = dialog.querySelector<HTMLInputElement>('[data-upload-last]')!;
+  const pinInput = dialog.querySelector<HTMLInputElement>('[data-upload-pin]')!;
+  const pinWrap = dialog.querySelector<HTMLElement>('[data-pin-input-wrap]')!;
+  const pinRemembered = dialog.querySelector<HTMLElement>('[data-pin-remembered]')!;
+  const pinToggle = dialog.querySelector<HTMLButtonElement>('[data-pin-toggle]')!;
+  const pinForgetBtn = dialog.querySelector<HTMLButtonElement>('[data-pin-forget]')!;
+  const fileInput = dialog.querySelector<HTMLInputElement>('[data-upload-files]')!;
+  const dropzone = dialog.querySelector<HTMLElement>('[data-upload-dropzone]')!;
+  const previewGrid = dialog.querySelector<HTMLElement>('[data-upload-previews]')!;
+  const statusEl = dialog.querySelector<HTMLElement>('[data-upload-status]')!;
+  const errorEl = dialog.querySelector<HTMLElement>('[data-upload-error]')!;
+  const submitBtn = dialog.querySelector<HTMLButtonElement>('[data-upload-submit]')!;
+  const cancelBtn = dialog.querySelector<HTMLButtonElement>('[data-upload-cancel]')!;
+  const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-upload-close]')!;
+
+  const validation = wireAfterInteractionValidation(form);
+
+  // Restore saved guest name across browser restarts
+  firstInput.value = readStored(STORAGE_FIRST_NAME);
+  lastInput.value = readStored(STORAGE_LAST_NAME);
+
+  firstInput.addEventListener('input', () => writeStored(STORAGE_FIRST_NAME, firstInput.value));
+  lastInput.addEventListener('input', () => writeStored(STORAGE_LAST_NAME, lastInput.value));
+
+  pinToggle.addEventListener('click', () => {
+    const show = pinInput.type === 'password';
+    pinInput.type = show ? 'text' : 'password';
+    pinToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+    pinToggle.setAttribute('aria-label', show ? 'Ocultar PIN' : 'Mostrar PIN');
+  });
+
+  const syncPinUi = () => {
+    pinWrap.hidden = unlocked;
+    pinRemembered.hidden = !unlocked;
+    pinInput.required = !unlocked;
+    pinInput.disabled = unlocked;
+    if (unlocked) {
+      pinInput.value = '';
+    }
+  };
+
+  pinForgetBtn.addEventListener('click', async () => {
+    try {
+      await fetch(lockUrl, { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // ignore network issue
+    }
+    unlocked = false;
+    syncPinUi();
+    pinInput.focus();
+  });
+
+  const clearSelectedFiles = () => {
+    for (const item of selected) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+    selected = [];
+    fileInput.value = '';
+    renderPreviews();
+  };
+
+  const renderPreviews = () => {
+    previewGrid.innerHTML = '';
+    previewGrid.hidden = selected.length === 0;
+    for (const item of selected) {
+      const card = document.createElement('div');
+      card.className = 'upload-preview-item';
+
+      const img = document.createElement('img');
+      img.src = item.previewUrl;
+      img.alt = item.file.name;
+      img.className = 'upload-preview-thumb';
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'upload-preview-remove';
+      removeBtn.setAttribute('aria-label', `Quitar ${item.file.name}`);
+      removeBtn.innerHTML =
+        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+      removeBtn.addEventListener('click', () => {
+        if (isUploading) return;
+        URL.revokeObjectURL(item.previewUrl);
+        selected = selected.filter((entry) => entry.id !== item.id);
+        renderPreviews();
+      });
+
+      card.append(img, removeBtn);
+      previewGrid.appendChild(card);
+    }
+    const labelSpan = submitBtn.querySelector('span');
+    if (labelSpan && !isUploading) {
+      labelSpan.textContent =
+        selected.length > 1 ? `Subir ${selected.length} fotos` : 'Subir foto';
+    }
+  };
+
+  const addFiles = (incoming: FileList | File[]) => {
+    errorEl.hidden = true;
+    const list = Array.from(incoming).filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name));
+    if (list.length === 0) {
+      errorEl.textContent = 'Selecciona archivos de imagen válidos (JPG, PNG o foto del celular).';
+      errorEl.hidden = false;
+      return;
+    }
+    const remaining = MAX_FILES_PER_UPLOAD - selected.length;
+    if (remaining <= 0) {
+      errorEl.textContent = `Puedes enviar hasta ${MAX_FILES_PER_UPLOAD} fotos por vez.`;
+      errorEl.hidden = false;
+      return;
+    }
+    if (list.length > remaining) {
+      errorEl.textContent = `Se agregaron ${remaining} fotos (máximo ${MAX_FILES_PER_UPLOAD} por envío).`;
+      errorEl.hidden = false;
+    }
+    for (const file of list.slice(0, remaining)) {
+      selected.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+    fileInput.value = '';
+    renderPreviews();
+  };
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files.length > 0) {
+      addFiles(fileInput.files);
+    }
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('is-dragover');
+  });
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    if (e.dataTransfer?.files?.length) {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  const openModal = () => {
+    errorEl.hidden = true;
+    statusEl.hidden = true;
+    validation.resetAll();
+    syncPinUi();
+    if (!dialog.open) {
+      dialog.showModal();
+      if (firstInput.value.trim() && lastInput.value.trim() && !unlocked) {
+        pinInput.focus();
+      } else if (!firstInput.value.trim()) {
+        firstInput.focus();
+      }
+    }
+  };
+
+  const closeModal = () => {
+    if (isUploading) return;
+    dialog.close();
+  };
+
+  closeBtn.addEventListener('click', closeModal);
+  cancelBtn.addEventListener('click', closeModal);
+  headerActionBtn?.addEventListener('click', openModal);
+
+  const setUploadingState = (busy: boolean, message = '') => {
+    isUploading = busy;
+    submitBtn.disabled = busy;
+    cancelBtn.disabled = busy;
+    closeBtn.disabled = busy;
+    firstInput.readOnly = busy;
+    lastInput.readOnly = busy;
+    pinInput.readOnly = busy;
+    if (message) {
+      statusEl.textContent = message;
+      statusEl.hidden = false;
+    } else {
+      statusEl.hidden = true;
+    }
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (isUploading) return;
+    errorEl.hidden = true;
+
+    const first = firstInput.value.trim();
+    const last = lastInput.value.trim();
+    firstInput.value = first;
+    lastInput.value = last;
+
+    if (!form.checkValidity()) {
+      const firstInvalid = form.querySelector<HTMLElement>(':invalid');
+      firstInvalid?.focus();
+      return;
+    }
+
+    if (selected.length === 0) {
+      errorEl.textContent = 'Elige al menos una foto antes de subir.';
+      errorEl.hidden = false;
+      dropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+
+    writeStored(STORAGE_FIRST_NAME, first);
+    writeStored(STORAGE_LAST_NAME, last);
+
+    setUploadingState(
+      true,
+      selected.length === 1
+        ? 'Optimizando y subiendo tu foto...'
+        : `Optimizando y subiendo ${selected.length} fotos...`,
+    );
+
+    try {
+      const preparedFiles = await Promise.all(selected.map((s) => prepareImageFile(s.file)));
+      const fd = new FormData();
+      fd.set('firstName', first);
+      fd.set('lastName', last);
+      if (!unlocked) {
+        fd.set('pin', pinInput.value.trim());
+      }
+      for (const file of preparedFiles) {
+        fd.append('photos', file, file.name);
+      }
+
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+
+      const data = (await res.json().catch(() => ({}))) as PhotosApiResponse;
+      if (!res.ok) {
+        if (res.status === 401) {
+          unlocked = false;
+          syncPinUi();
+          pinInput.focus();
+          pinInput.select();
+        }
+        errorEl.textContent = data.error || 'No se pudieron subir las fotos. Intenta de nuevo.';
+        errorEl.hidden = false;
+        setUploadingState(false);
+        return;
+      }
+
+      unlocked = Boolean(data.unlocked ?? true);
+      if (Array.isArray(data.photos)) {
+        photos = data.photos;
+      }
+      const addedCount = Array.isArray(data.added) ? data.added.length : preparedFiles.length;
+      clearSelectedFiles();
+      setUploadingState(false);
+      syncPinUi();
+      dialog.close();
+      renderStage();
+
+      if (feedbackEl) {
+        feedbackEl.textContent =
+          addedCount === 1
+            ? 'Foto agregada al álbum de Bettsy.'
+            : `Se agregaron ${addedCount} fotos al álbum de Bettsy.`;
+        feedbackEl.hidden = false;
+      }
+    } catch {
+      errorEl.textContent = 'Error de conexión al subir las fotos. Revisa tu señal e intenta de nuevo.';
+      errorEl.hidden = false;
+      setUploadingState(false);
+    }
+  });
+
+  // Render empty state or accessible native scroll-snap carousel
+  const renderStage = () => {
+    if (countEl) {
+      if (photos.length === 0) {
+        countEl.textContent = 'Álbum abierto para los recuerdos de la noche.';
+      } else if (photos.length === 1) {
+        countEl.textContent = '1 foto compartida · Toca para ampliar.';
+      } else {
+        countEl.textContent = `${photos.length} fotos compartidas · Desliza o toca para ampliar.`;
+      }
+    }
+
+    if (headerActionBtn) {
+      headerActionBtn.hidden = photos.length === 0 || !uploadEnabled;
+    }
+
+    stageEl.innerHTML = '';
+
+    if (photos.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'photos-empty';
+      empty.innerHTML = `
+        <div class="photos-empty-icon" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </div>
+        <h3 class="photos-empty-title">El álbum espera su primera foto</h3>
+        <p class="photos-empty-text">
+          Cuando quieras, sube una o varias fotos con Bettsy usando tu nombre, apellido y el PIN de la invitación.
+        </p>
+      `;
+      if (uploadEnabled) {
+        const cta = document.createElement('button');
+        cta.type = 'button';
+        cta.className = 'bx-pill-btn bx-pill-btn-solid';
+        cta.dataset.photosOpenEmpty = '';
+        cta.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Subir fotos con Bettsy</span>
+        `;
+        cta.addEventListener('click', openModal);
+        empty.appendChild(cta);
+      }
+      stageEl.appendChild(empty);
+      return;
+    }
+
+    // Native scroll-snap carousel following modern-web-guidance/carousel
+    const carousel = document.createElement('div');
+    carousel.className = 'photos-carousel';
+    carousel.setAttribute('role', 'region');
+    carousel.setAttribute('aria-roledescription', 'carousel');
+    carousel.setAttribute('aria-label', 'Carrusel de fotos con Bettsy');
+
+    const controls = document.createElement('div');
+    controls.className = 'photos-controls';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'photos-arrow';
+    prevBtn.dataset.direction = 'previous';
+    prevBtn.setAttribute('aria-label', 'Foto anterior');
+    prevBtn.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'photos-arrow';
+    nextBtn.dataset.direction = 'next';
+    nextBtn.setAttribute('aria-label', 'Siguiente foto');
+    nextBtn.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+
+    controls.append(prevBtn, nextBtn);
+
+    const track = document.createElement('div');
+    track.className = 'photos-track';
+    if (photos.length <= 2) {
+      track.classList.add('is-few');
+    }
+    track.tabIndex = 0;
+    track.setAttribute('role', 'group');
+    track.setAttribute('aria-label', 'Fotografías con Bettsy');
+
+    const total = photos.length;
+    const slides: HTMLElement[] = [];
+
+    photos.forEach((photo, index) => {
+      const slide = document.createElement('article');
+      slide.className = 'photos-slide';
+      slide.setAttribute('role', 'group');
+      slide.setAttribute('aria-roledescription', 'slide');
+      slide.setAttribute('aria-label', `${index + 1} de ${total}`);
+      slide.dataset.markerName = `Ir a la foto ${index + 1} de ${total}`;
+
+      const fullName = `${photo.firstName} ${photo.lastName}`.trim();
+      const dateStr = formatPhotoDate(photo.uploadedAt);
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'photo-trigger photos-card';
+      trigger.setAttribute('aria-label', `Ampliar foto compartida por ${fullName}`);
+
+      const frame = document.createElement('span');
+      frame.className = 'photos-card-frame';
+
+      const img = document.createElement('img');
+      img.src = photo.url;
+      img.alt = `Foto con Bettsy compartida por ${fullName}`;
+      img.className = 'photos-card-img';
+      img.loading = index < 3 ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      if (photo.width) img.width = photo.width;
+      if (photo.height) img.height = photo.height;
+      frame.appendChild(img);
+
+      const meta = document.createElement('span');
+      meta.className = 'photos-card-meta';
+      const author = document.createElement('strong');
+      author.className = 'photos-card-author';
+      author.textContent = fullName;
+      meta.appendChild(author);
+
+      if (dateStr) {
+        const timeEl = document.createElement('span');
+        timeEl.className = 'photos-card-date';
+        timeEl.textContent = dateStr;
+        meta.appendChild(timeEl);
+      }
+
+      trigger.append(frame, meta);
+      trigger.addEventListener('click', () => {
+        lightbox?.openImage({
+          src: photo.url,
+          alt: `Foto con Bettsy compartida por ${fullName}`,
+          title: fullName,
+          caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
+          width: photo.width,
+          height: photo.height,
+        });
+      });
+
+      slide.appendChild(trigger);
+      track.appendChild(slide);
+      slides.push(slide);
+    });
+
+    const liveStatus = document.createElement('p');
+    liveStatus.className = 'sr-only';
+    liveStatus.setAttribute('role', 'status');
+    liveStatus.setAttribute('aria-live', 'polite');
+
+    const markersNav = document.createElement('nav');
+    markersNav.className = 'photos-markers';
+    markersNav.setAttribute('aria-label', 'Elegir fotografía');
+
+    const markers: HTMLButtonElement[] = slides.map((slide, idx) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'photos-marker';
+      dot.setAttribute('aria-label', slide.dataset.markerName || `Ir a la foto ${idx + 1}`);
+      if (idx === 0) dot.setAttribute('aria-current', 'true');
+      dot.addEventListener('click', () => {
+        scrollToSlide(idx);
+      });
+      markersNav.appendChild(dot);
+      return dot;
+    });
+
+    carousel.append(controls, track, liveStatus, markersNav);
+    stageEl.appendChild(carousel);
+
+    // Carousel behavior: measured track.scrollBy, live rAF markers, settled-scroll status & focus redirect
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let activeMarkerIndex = 0;
+    let settledIndex = 0;
+    let pendingTarget: number | null = null;
+    let rafId: number | null = null;
+    let fallbackTimer: number | null = null;
+
+    const slideCenterDelta = (slide: HTMLElement): number => {
+      const trackRect = track.getBoundingClientRect();
+      const slideRect = slide.getBoundingClientRect();
+      const trackCenter = trackRect.left + trackRect.width / 2;
+      const slideCenter = slideRect.left + slideRect.width / 2;
+      return slideCenter - trackCenter;
+    };
+
+    const nearestIndex = (): number => {
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < slides.length; i++) {
+        const dist = Math.abs(slideCenterDelta(slides[i]));
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    };
+
+    const setActiveMarker = (idx: number) => {
+      if (idx === activeMarkerIndex && markers[idx]?.getAttribute('aria-current') === 'true') {
+        return;
+      }
+      activeMarkerIndex = idx;
+      markers.forEach((btn, i) => {
+        if (i === idx) btn.setAttribute('aria-current', 'true');
+        else btn.removeAttribute('aria-current');
+      });
+    };
+
+    const syncButtons = (idx: number) => {
+      const prevDisabled = total <= 1 || idx <= 0;
+      const nextDisabled = total <= 1 || idx >= total - 1;
+      const prevHadFocus = document.activeElement === prevBtn;
+      const nextHadFocus = document.activeElement === nextBtn;
+
+      prevBtn.disabled = prevDisabled;
+      nextBtn.disabled = nextDisabled;
+
+      // Redirect focus when active control disables (WCAG keyboard continuity)
+      if (prevHadFocus && prevDisabled && !nextDisabled) {
+        nextBtn.focus();
+      } else if (nextHadFocus && nextDisabled && !prevDisabled) {
+        prevBtn.focus();
+      }
+    };
+
+    const scrollToSlide = (targetIdx: number) => {
+      const clamped = Math.max(0, Math.min(total - 1, targetIdx));
+      pendingTarget = clamped;
+      setActiveMarker(clamped);
+      const delta = slideCenterDelta(slides[clamped]);
+      track.scrollBy({
+        left: delta,
+        behavior: reducedMotion() ? 'auto' : 'smooth',
+      });
+    };
+
+    const onSettled = (announce: boolean) => {
+      const idx = nearestIndex();
+      pendingTarget = null;
+      setActiveMarker(idx);
+      syncButtons(idx);
+      if (announce && idx !== settledIndex) {
+        liveStatus.textContent = `Foto ${idx + 1} de ${total}`;
+      }
+      settledIndex = idx;
+    };
+
+    prevBtn.addEventListener('click', () => {
+      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+      scrollToSlide(baseIdx - 1);
+    });
+
+    nextBtn.addEventListener('click', () => {
+      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+      scrollToSlide(baseIdx + 1);
+    });
+
+    const supportsScrollEnd = 'onscrollend' in window;
+    track.addEventListener(
+      'scroll',
+      () => {
+        if (pendingTarget === null && rafId === null) {
+          rafId = window.requestAnimationFrame(() => {
+            rafId = null;
+            setActiveMarker(nearestIndex());
+          });
+        }
+        if (!supportsScrollEnd) {
+          if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+          fallbackTimer = window.setTimeout(() => onSettled(true), 140);
+        }
+      },
+      { passive: true },
+    );
+
+    if (supportsScrollEnd) {
+      track.addEventListener('scrollend', () => onSettled(true));
+    }
+
+    // Initial silent sync
+    syncButtons(0);
+    setActiveMarker(0);
+  };
+
+  // Initial empty render immediately (zero layout jump) and hydrate from /api/photos
+  renderStage();
+
+  void (async () => {
+    try {
+      const res = await fetch(apiUrl, { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) {
+        uploadEnabled = false;
+        renderStage();
+        return;
+      }
+      const data = (await res.json()) as PhotosApiResponse;
+      uploadEnabled = data.uploadEnabled !== false;
+      unlocked = Boolean(data.unlocked);
+      photos = Array.isArray(data.photos) ? data.photos : [];
+      syncPinUi();
+      renderStage();
+    } catch {
+      // Offline or static preview without Go API: keep clean empty album UI
+      uploadEnabled = false;
+      renderStage();
+    }
+  })();
+}
