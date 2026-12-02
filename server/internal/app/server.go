@@ -49,6 +49,14 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	strokesFile := ""
+	if cfg.DataFile != "" {
+		strokesFile = filepath.Join(filepath.Dir(cfg.DataFile), "strokes.json")
+	}
+	strokes, err := NewStrokeStore(strokesFile)
+	if err != nil {
+		return nil, err
+	}
 
 	logger := cfg.Logger
 	if logger == nil {
@@ -75,6 +83,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	})
 
 	registerAnnotationRoutes(mux, annotations)
+	registerStrokeRoutes(mux, strokes)
 
 	mux.HandleFunc("/v1", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v1/", http.StatusMovedPermanently)

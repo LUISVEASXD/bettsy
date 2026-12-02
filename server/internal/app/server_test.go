@@ -246,3 +246,68 @@ func TestAnnotationsCRUD(t *testing.T) {
 		t.Fatalf("expected 204 on DELETE, got %d", delRec.Code)
 	}
 }
+
+func TestStrokesCRUD(t *testing.T) {
+	h := setupTestHandler(t)
+
+	// POST create stroke
+	createBody := `{"page":"v1","author":"Bettsy","color":"#ff4d5e","width":5,"points":[{"x":0.1,"y":0.2},{"x":0.4,"y":0.35}]}`
+	postReq := httptest.NewRequest(http.MethodPost, "/api/strokes", strings.NewReader(createBody))
+	postRec := httptest.NewRecorder()
+	h.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", postRec.Code, postRec.Body.String())
+	}
+
+	var created Stroke
+	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal created stroke: %v", err)
+	}
+	if created.ID == "" || created.Page != "v1" || len(created.Points) != 2 {
+		t.Fatalf("unexpected created stroke: %+v", created)
+	}
+
+	// GET list
+	getReq := httptest.NewRequest(http.MethodGet, "/api/strokes", nil)
+	getRec := httptest.NewRecorder()
+	h.ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK || !strings.Contains(getRec.Body.String(), created.ID) {
+		t.Fatalf("expected stroke in GET list: %d %s", getRec.Code, getRec.Body.String())
+	}
+
+	// DELETE single stroke
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/strokes/"+created.ID, nil)
+	delRec := httptest.NewRecorder()
+	h.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on single delete, got %d", delRec.Code)
+	}
+
+	// Create two strokes on v1 and clear page
+	for i := 0; i < 2; i++ {
+		r := httptest.NewRequest(http.MethodPost, "/api/strokes", strings.NewReader(createBody))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("expected 201 for stroke %d, got %d", i, w.Code)
+		}
+	}
+
+	clearReq := httptest.NewRequest(http.MethodDelete, "/api/strokes?page=v1", nil)
+	clearRec := httptest.NewRecorder()
+	h.ServeHTTP(clearRec, clearReq)
+	if clearRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on clear page, got %d: %s", clearRec.Code, clearRec.Body.String())
+	}
+	if !strings.Contains(clearRec.Body.String(), `"deleted":2`) {
+		t.Fatalf("expected deleted:2, got %s", clearRec.Body.String())
+	}
+
+	// Verify empty list
+	finalReq := httptest.NewRequest(http.MethodGet, "/api/strokes", nil)
+	finalRec := httptest.NewRecorder()
+	h.ServeHTTP(finalRec, finalReq)
+	if strings.TrimSpace(finalRec.Body.String()) != `{"items":[]}` {
+		t.Fatalf("expected empty strokes list, got %s", finalRec.Body.String())
+	}
+}

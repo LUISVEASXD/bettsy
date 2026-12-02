@@ -23,7 +23,7 @@ const (
 
 var (
 	validPages = map[string]bool{
-		"v1": true, "v2": true, "v3": true, "board": true,
+		"selector": true, "v1": true, "v2": true, "v3": true, "board": true,
 	}
 	validCategories = map[string]bool{
 		"bien": true, "cambiar": true, "quitar": true, "idea": true,

@@ -1,4 +1,4 @@
-/* Review Studio Wrapper + Miro-Style Sticky Note Canvas */
+/* Review Studio Wrapper + Freehand Pencil + Miro-Style Sticky Note Canvas */
 
 :root {
   --bg: #110f10;
@@ -26,14 +26,30 @@
   background: var(--bg);
 }
 
+.rv-app :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rv-app :where(button) {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease,
+      box-shadow 140ms ease, scale 120ms ease;
+  }
+
+  .rv-app :where(button:not([aria-disabled='true'])):active {
+    scale: 0.97;
+  }
+}
+
 /* Toolbar */
 .rv-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem 1rem;
+  gap: 0.55rem 0.9rem;
   flex-wrap: wrap;
-  padding: 0.6rem 1rem;
+  padding: 0.55rem 0.9rem;
   background: #161315;
   border-bottom: 1px solid var(--rule);
   z-index: 30;
@@ -42,15 +58,26 @@
 .rv-bar-group {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.rv-sep {
+  display: inline-block;
+  inline-size: 0;
+  block-size: 1.35rem;
+  border-inline-start: 1px solid var(--rule);
+  margin-inline: 0.1rem;
+  flex-shrink: 0;
 }
 
 .rv-back {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.42rem 0.72rem;
+  min-block-size: 2rem;
+  padding: 0.36rem 0.68rem;
   border-radius: 8px;
   border: 1px solid var(--rule);
   font-size: 0.82rem;
@@ -58,9 +85,11 @@
   text-decoration: none;
 }
 
-.rv-back:hover {
-  border-color: var(--accent);
-  color: var(--ink);
+@media (hover: hover) {
+  .rv-back:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
 }
 
 .rv-mode-tabs {
@@ -68,7 +97,7 @@
   align-items: center;
   flex-wrap: wrap;
   max-width: 100%;
-  gap: 0.25rem;
+  gap: 0.22rem;
   padding: 0.22rem;
   border-radius: 10px;
   border: 1px solid var(--rule);
@@ -78,19 +107,23 @@
 .rv-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
+  gap: 0.36rem;
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.36rem 0.68rem;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
 }
 
-.rv-tab:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .rv-tab:hover {
+    color: var(--ink);
+  }
 }
 
 .rv-tab.is-active {
@@ -103,9 +136,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding: 0 0.32rem;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.24);
   font-size: 0.72rem;
@@ -114,6 +147,8 @@
 
 .rv-seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 0.2rem;
   border-radius: 9px;
   border: 1px solid var(--rule);
@@ -125,8 +160,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.36rem 0.7rem;
-  border: 0;
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.34rem 0.68rem;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--ink-muted);
@@ -135,19 +172,36 @@
   cursor: pointer;
 }
 
-.rv-seg-btn.is-active {
+@media (hover: hover) {
+  .rv-seg-btn:hover {
+    color: var(--ink);
+  }
+}
+
+/* Style toggled state strictly from ARIA attribute so visual and accessible state never diverge */
+.rv-seg-btn[aria-pressed='true'] {
   background: #2c2529;
+  border-color: rgba(227, 195, 173, 0.38);
   color: var(--ink);
 }
 
-.rv-seg-pin.is-active {
+.rv-seg-pin[aria-pressed='true'] {
   background: #6e1b27;
+  border-color: rgba(255, 224, 210, 0.4);
+  color: #fff6f0;
+}
+
+.rv-seg-draw[aria-pressed='true'] {
+  background: #8b2232;
+  border-color: rgba(255, 214, 204, 0.55);
   color: #fff6f0;
 }
 
 .rv-author-input {
-  width: 145px;
-  padding: 0.42rem 0.7rem;
+  width: 136px;
+  max-width: 100%;
+  min-block-size: 2rem;
+  padding: 0.38rem 0.68rem;
   border-radius: 8px;
   border: 1px solid var(--rule);
   background: #0e0c0d;
@@ -159,8 +213,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
   border-radius: 8px;
   border: 1px solid var(--rule);
   background: transparent;
@@ -168,9 +222,11 @@
   cursor: pointer;
 }
 
-.rv-icon-btn:hover {
-  border-color: var(--accent);
-  color: var(--ink);
+@media (hover: hover) {
+  .rv-icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
 }
 
 /* Workspace A: Page Wrapper */
@@ -225,10 +281,146 @@
 }
 
 .rv-iframe {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   border: 0;
   background: #0b0b0b;
+}
+
+/* Freehand Pencil Canvas Overlay */
+.rv-draw-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.rv-draw-canvas[data-drawing='true'] {
+  z-index: 9;
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Floating Pencil Options Toolbar */
+.rv-draw-bar {
+  position: absolute;
+  top: 0.7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.6rem;
+  max-width: calc(100% - 1.2rem);
+  padding: 0.42rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 195, 173, 0.5);
+  background: rgba(18, 13, 15, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+}
+
+.rv-draw-bar[hidden] {
+  display: none;
+}
+
+.rv-draw-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+.rv-swatch {
+  position: relative;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.rv-swatch[aria-pressed='true'] {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #140d0f, 0 0 0 4px var(--swatch);
+  transform: scale(1.08);
+}
+
+.rv-width-btn,
+.rv-action-btn {
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.26rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .rv-width-btn:hover,
+  .rv-action-btn:not([aria-disabled='true']):hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+}
+
+.rv-width-btn[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #140b0d;
+  font-weight: 600;
+}
+
+.rv-action-btn[aria-disabled='true'] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.rv-action-danger:not([aria-disabled='true']) {
+  color: #f49b9b;
+  border-color: rgba(217, 87, 87, 0.45);
+}
+
+@media (pointer: coarse) {
+  .rv-tab,
+  .rv-seg-btn,
+  .rv-width-btn,
+  .rv-action-btn {
+    min-block-size: 36px;
+  }
+
+  .rv-swatch {
+    min-inline-size: 30px;
+    min-block-size: 30px;
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (forced-colors: active) {
+  .rv-seg-btn[aria-pressed='true'],
+  .rv-width-btn[aria-pressed='true'],
+  .rv-swatch[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 .rv-pin-layer {
@@ -513,7 +705,8 @@
   color: var(--ink-muted);
 }
 
-.rv-note-card {
+.rv-note-card,
+.rv-stroke-card {
   padding: 0.75rem 0.85rem;
   border-radius: 10px;
   border: 1px solid var(--rule);
@@ -524,8 +717,34 @@
   transition: border-color 150ms ease;
 }
 
-.rv-note-card:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .rv-note-card:hover,
+  .rv-stroke-card:hover {
+    border-color: var(--accent);
+  }
+}
+
+.rv-stroke-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rv-stroke-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.rv-stroke-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
 }
 
 .rv-note-card.is-resolved {
@@ -601,9 +820,11 @@
   cursor: pointer;
 }
 
-.rv-mini-btn:hover {
-  border-color: var(--accent);
-  color: var(--ink);
+@media (hover: hover) {
+  .rv-mini-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
 }
 
 /* Workspace B: Miro-Style Canvas Board */

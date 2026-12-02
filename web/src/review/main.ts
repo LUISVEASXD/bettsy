@@ -6,7 +6,9 @@ import '@fontsource/instrument-serif/400.css';
 import '../shared/base.css';
 import './review.css';
 
-type PageKey = 'v1' | 'v2' | 'v3' | 'board';
+type PageKey = 'selector' | 'v1' | 'v2' | 'v3' | 'board';
+type EditionPageKey = Exclude<PageKey, 'board'>;
+type ToolMode = 'browse' | 'annotate' | 'draw';
 type Category = 'bien' | 'cambiar' | 'quitar' | 'idea';
 
 interface Annotation {
@@ -23,6 +25,21 @@ interface Annotation {
   createdAt: string;
 }
 
+interface StrokePoint {
+  x: number;
+  y: number;
+}
+
+interface Stroke {
+  id: string;
+  page: EditionPageKey;
+  author: string;
+  color: string;
+  width: number;
+  points: StrokePoint[];
+  createdAt: string;
+}
+
 const CAT_LABELS: Record<Category, string> = {
   bien: 'Bien',
   cambiar: 'Cambiar',
@@ -31,6 +48,7 @@ const CAT_LABELS: Record<Category, string> = {
 };
 
 const PAGE_LABELS: Record<PageKey, string> = {
+  selector: 'Ediciones',
   v1: 'V1 Noir',
   v2: 'V2 Bordeaux',
   v3: 'V3 Revista',
@@ -38,6 +56,7 @@ const PAGE_LABELS: Record<PageKey, string> = {
 };
 
 const LOCAL_STORAGE_KEY = 'bettsy_review_annotations_fallback_v1';
+const LOCAL_STROKES_KEY = 'bettsy_review_strokes_fallback_v1';
 const AUTHOR_STORAGE_KEY = 'bettsy_review_author_v1';
 
 const base = import.meta.env.BASE_URL.endsWith('/')
@@ -59,7 +78,24 @@ function writeLocalItems(items: Annotation[]): void {
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
   } catch {
-    // ignore storage quota errors
+    // ignore quota errors
+  }
+}
+
+function readLocalStrokes(): Stroke[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STROKES_KEY);
+    return raw ? (JSON.parse(raw) as Stroke[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalStrokes(items: Stroke[]): void {
+  try {
+    window.localStorage.setItem(LOCAL_STROKES_KEY, JSON.stringify(items));
+  } catch {
+    // ignore quota errors
   }
 }
 
@@ -172,6 +208,84 @@ async function deleteAnnotation(id: string): Promise<void> {
   writeLocalItems(next);
 }
 
+async function fetchStrokes(): Promise<Stroke[]> {
+  try {
+    const res = await fetch('/api/strokes', { headers: { Accept: 'application/json' } });
+    const ct = res.headers.get('content-type') ?? '';
+    if (!res.ok || !ct.includes('application/json')) {
+      throw new Error('non-json');
+    }
+    const data = (await res.json()) as { items?: Stroke[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return readLocalStrokes();
+  }
+}
+
+async function createStroke(payload: {
+  page: EditionPageKey;
+  author: string;
+  color: string;
+  width: number;
+  points: StrokePoint[];
+}): Promise<Stroke> {
+  if (!usingLocalFallback) {
+    try {
+      const res = await fetch('/api/strokes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const ct = res.headers.get('content-type') ?? '';
+      if (res.ok && ct.includes('application/json')) {
+        return (await res.json()) as Stroke;
+      }
+    } catch {
+      usingLocalFallback = true;
+    }
+  }
+
+  const list = readLocalStrokes();
+  const item: Stroke = {
+    id: `stroke-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    page: payload.page,
+    author: payload.author || 'Invitado',
+    color: payload.color,
+    width: payload.width,
+    points: payload.points,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(item);
+  writeLocalStrokes(list);
+  return item;
+}
+
+async function deleteStroke(id: string): Promise<void> {
+  if (!usingLocalFallback) {
+    try {
+      const res = await fetch(`/api/strokes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok || res.status === 404) return;
+    } catch {
+      usingLocalFallback = true;
+    }
+  }
+  const next = readLocalStrokes().filter((s) => s.id !== id);
+  writeLocalStrokes(next);
+}
+
+async function clearPageStrokes(page: EditionPageKey): Promise<void> {
+  if (!usingLocalFallback) {
+    try {
+      const res = await fetch(`/api/strokes?page=${encodeURIComponent(page)}`, { method: 'DELETE' });
+      if (res.ok) return;
+    } catch {
+      usingLocalFallback = true;
+    }
+  }
+  const next = readLocalStrokes().filter((s) => s.page !== page);
+  writeLocalStrokes(next);
+}
+
 function escapeHtml(s: string): string {
   return s
     .replaceAll('&', '&amp;')
@@ -181,13 +295,58 @@ function escapeHtml(s: string): string {
     .replaceAll("'", '&#39;');
 }
 
+// Accessible roving-tabindex fallback for role="toolbar" when native focusgroup is unsupported
+function installToolbarFocusgroup(bar: HTMLElement): void {
+  if ('focusGroup' in HTMLElement.prototype) return;
+  const items = Array.from(bar.querySelectorAll<HTMLButtonElement>('button'));
+  if (items.length === 0) return;
+
+  items.forEach((b, i) => {
+    b.tabIndex = i === 0 ? 0 : -1;
+  });
+
+  bar.addEventListener('focusin', (e) => {
+    const target = e.target as HTMLButtonElement | null;
+    if (target && items.includes(target)) {
+      items.forEach((b) => {
+        b.tabIndex = b === target ? 0 : -1;
+      });
+    }
+  });
+
+  bar.addEventListener('keydown', (e) => {
+    const current = document.activeElement as HTMLButtonElement | null;
+    const idx = current ? items.indexOf(current) : -1;
+    if (idx < 0) return;
+
+    const rtl = getComputedStyle(bar).direction === 'rtl';
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + (rtl ? -1 : 1) + items.length) % items.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx + (rtl ? 1 : -1) + items.length) % items.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = items.length - 1;
+    else return;
+
+    e.preventDefault();
+    items[nextIdx].focus();
+  });
+}
+
 // State
 let annotations: Annotation[] = [];
+let strokes: Stroke[] = [];
 let activeView: PageKey = 'v1';
+let activeTool: ToolMode = 'browse';
 let activeFilter: 'all' | Category = 'all';
 let draftCategory: Category = 'cambiar';
 let draftPin: { xPct: number; yRatio: number } | null = null;
 let highlightedId: string | null = null;
+
+// Pencil state
+let penColor = '#ff4d5e';
+let penWidth = 5;
+let liveStroke: { color: string; width: number; points: StrokePoint[]; lastClientX: number; lastClientY: number } | null =
+  null;
 
 // DOM refs
 const viewTabs = document.querySelectorAll<HTMLButtonElement>('[data-view-target]');
@@ -197,6 +356,11 @@ const workspacePage = document.querySelector<HTMLElement>('[data-workspace-page]
 const workspaceBoard = document.querySelector<HTMLElement>('[data-workspace-board]')!;
 const frameShell = document.querySelector<HTMLElement>('[data-frame-shell]')!;
 const iframe = document.querySelector<HTMLIFrameElement>('[data-preview-iframe]')!;
+const drawCanvas = document.querySelector<HTMLCanvasElement>('[data-draw-canvas]')!;
+const drawCtx = drawCanvas.getContext('2d');
+const drawBar = document.querySelector<HTMLElement>('[data-draw-bar]')!;
+const undoBtn = document.querySelector<HTMLButtonElement>('[data-stroke-undo]')!;
+const clearBtn = document.querySelector<HTMLButtonElement>('[data-stroke-clear]')!;
 const pinLayer = document.querySelector<HTMLElement>('[data-pin-layer]')!;
 const dropOverlay = document.querySelector<HTMLElement>('[data-drop-overlay]')!;
 const composer = document.querySelector<HTMLFormElement>('[data-pin-composer]')!;
@@ -212,6 +376,9 @@ const boardForm = document.querySelector<HTMLFormElement>('[data-board-form]')!;
 const boardCat = document.querySelector<HTMLSelectElement>('[data-board-cat]')!;
 const boardText = document.querySelector<HTMLInputElement>('[data-board-text]')!;
 const announcer = document.querySelector<HTMLElement>('[data-live-announcer]')!;
+
+installToolbarFocusgroup(pageControls);
+installToolbarFocusgroup(drawBar);
 
 const savedAuthor = window.localStorage.getItem(AUTHOR_STORAGE_KEY);
 if (savedAuthor) {
@@ -242,6 +409,109 @@ function getIframeScrollMetrics(): { scrollY: number; scrollHeight: number } {
     // cross-origin fallback
   }
   return { scrollY: 0, scrollHeight: Math.max(frameShell.clientHeight, 1) };
+}
+
+function getIframeUrlForView(view: EditionPageKey): string {
+  return view === 'selector' ? base : `${base}${view}/`;
+}
+
+function syncCanvasSize(): void {
+  const w = Math.max(1, frameShell.clientWidth);
+  const h = Math.max(1, frameShell.clientHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
+  if (drawCanvas.width !== targetW || drawCanvas.height !== targetH) {
+    drawCanvas.width = targetW;
+    drawCanvas.height = targetH;
+  }
+  renderStrokes();
+  renderPins();
+}
+
+function drawSmoothStroke(
+  ctx: CanvasRenderingContext2D,
+  points: StrokePoint[],
+  color: string,
+  width: number,
+  viewW: number,
+  viewH: number,
+  scrollY: number,
+  scrollHeight: number,
+): void {
+  if (points.length === 0) return;
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const screenPts = points.map((pt) => {
+    const sx = pt.x * viewW;
+    const sy = pt.y * scrollHeight - scrollY;
+    if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
+    return { x: sx, y: sy };
+  });
+
+  if (maxY < -width * 2 || minY > viewH + width * 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (screenPts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(screenPts[0].x, screenPts[0].y, width / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(screenPts[0].x, screenPts[0].y);
+  for (let i = 1; i < screenPts.length - 1; i++) {
+    const midX = (screenPts[i].x + screenPts[i + 1].x) / 2;
+    const midY = (screenPts[i].y + screenPts[i + 1].y) / 2;
+    ctx.quadraticCurveTo(screenPts[i].x, screenPts[i].y, midX, midY);
+  }
+  const last = screenPts[screenPts.length - 1];
+  ctx.lineTo(last.x, last.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderStrokes(): void {
+  if (!drawCtx || activeView === 'board') return;
+  const viewW = Math.max(1, frameShell.clientWidth);
+  const viewH = Math.max(1, frameShell.clientHeight);
+  const dpr = drawCanvas.width / viewW;
+
+  drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawCtx.clearRect(0, 0, viewW, viewH);
+
+  const { scrollY, scrollHeight } = getIframeScrollMetrics();
+  const pageStrokes = strokes.filter((s) => s.page === activeView);
+
+  for (const s of pageStrokes) {
+    drawSmoothStroke(drawCtx, s.points, s.color, s.width, viewW, viewH, scrollY, scrollHeight);
+  }
+  if (liveStroke) {
+    drawSmoothStroke(
+      drawCtx,
+      liveStroke.points,
+      liveStroke.color,
+      liveStroke.width,
+      viewW,
+      viewH,
+      scrollY,
+      scrollHeight,
+    );
+  }
+
+  const hasStrokes = pageStrokes.length > 0;
+  undoBtn.setAttribute('aria-disabled', String(!hasStrokes));
+  clearBtn.setAttribute('aria-disabled', String(!hasStrokes));
 }
 
 function renderPins(): void {
@@ -275,23 +545,30 @@ function renderPins(): void {
   });
 }
 
-function scrollIframeTo(item: Annotation): void {
+function scrollIframeToRatio(yRatio: number): void {
   try {
     const win = iframe.contentWindow;
     const { scrollHeight } = getIframeScrollMetrics();
     if (win) {
-      const targetY = Math.max(0, item.yRatio * scrollHeight - frameShell.clientHeight * 0.35);
+      const targetY = Math.max(0, yRatio * scrollHeight - frameShell.clientHeight * 0.35);
       win.scrollTo({ top: targetY, behavior: 'smooth' });
-      highlightedId = item.id;
-      window.setTimeout(renderPins, 250);
+      window.setTimeout(() => {
+        renderPins();
+        renderStrokes();
+      }, 250);
     }
   } catch {
     // ignore
   }
 }
 
+function scrollIframeTo(item: Annotation): void {
+  highlightedId = item.id;
+  scrollIframeToRatio(item.yRatio);
+}
+
 function renderSidebar(): void {
-  totalBadge.textContent = String(annotations.length);
+  totalBadge.textContent = String(annotations.length + strokes.length);
   syncStatus.textContent = usingLocalFallback
     ? 'Guardado local en este navegador'
     : 'Guardado en vivo en el servidor';
@@ -300,15 +577,16 @@ function renderSidebar(): void {
   sidebarTitle.textContent = `Notas en ${PAGE_LABELS[activeView]}`;
 
   const pageNotes = annotations.filter((a) => a.page === activeView);
-  const visible =
+  const visibleNotes =
     activeFilter === 'all' ? pageNotes : pageNotes.filter((a) => a.category === activeFilter);
+  const pageStrokes = activeFilter === 'all' ? strokes.filter((s) => s.page === activeView) : [];
 
-  if (visible.length === 0) {
-    notesList.innerHTML = `<p class="rv-empty">Todavía no hay notas aquí. Activa <strong>Poner nota</strong> y haz clic sobre la página.</p>`;
+  if (visibleNotes.length === 0 && pageStrokes.length === 0) {
+    notesList.innerHTML = `<p class="rv-empty">Todavía no hay notas ni trazos aquí. Activa <strong>Poner nota</strong> o <strong>Rayar</strong> y marca sobre la página.</p>`;
     return;
   }
 
-  notesList.innerHTML = visible
+  const notesHtml = visibleNotes
     .map((item) => {
       const num = pageNotes.findIndex((x) => x.id === item.id) + 1;
       return `
@@ -331,12 +609,44 @@ function renderSidebar(): void {
     })
     .join('');
 
+  const strokesHtml = pageStrokes
+    .map((st, idx) => {
+      return `
+        <article class="rv-stroke-card" data-stroke-id="${escapeHtml(st.id)}">
+          <div class="rv-stroke-row">
+            <span class="rv-stroke-meta">
+              <span class="rv-stroke-dot" style="background: ${escapeHtml(st.color)}"></span>
+              <span>Trazo #${idx + 1} · ${escapeHtml(st.author)}</span>
+            </span>
+            <button type="button" class="rv-mini-btn" data-delete-stroke="${escapeHtml(st.id)}">
+              Borrar
+            </button>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  notesList.innerHTML = `${notesHtml}${strokesHtml}`;
+
   notesList.querySelectorAll<HTMLElement>('.rv-note-card').forEach((card) => {
     const id = card.dataset.noteId!;
     card.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('button')) return;
       const item = annotations.find((a) => a.id === id);
       if (item) scrollIframeTo(item);
+    });
+  });
+
+  notesList.querySelectorAll<HTMLElement>('.rv-stroke-card').forEach((card) => {
+    const id = card.dataset.strokeId!;
+    card.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      const st = strokes.find((s) => s.id === id);
+      if (st && st.points.length > 0) {
+        const minY = Math.min(...st.points.map((p) => p.y));
+        scrollIframeToRatio(minY);
+      }
     });
   });
 
@@ -359,6 +669,17 @@ function renderSidebar(): void {
       await deleteAnnotation(id);
       annotations = annotations.filter((a) => a.id !== id);
       renderAll();
+      announce('Nota borrada.');
+    });
+  });
+
+  notesList.querySelectorAll<HTMLButtonElement>('[data-delete-stroke]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.deleteStroke!;
+      await deleteStroke(id);
+      strokes = strokes.filter((s) => s.id !== id);
+      renderAll();
+      announce('Trazo borrado.');
     });
   });
 }
@@ -419,7 +740,7 @@ function attachStickyDrag(card: HTMLElement, handle: HTMLButtonElement, item: An
     const pos = clampPos(item.boardX + dx, item.boardY + dy);
     applyPos(pos.x, pos.y);
     await patchAnnotation(item.id, { boardX: item.boardX, boardY: item.boardY });
-    announce(`Nota movida.`);
+    announce('Nota movida.');
   });
 }
 
@@ -501,7 +822,7 @@ function renderBoard(): void {
 
     card.querySelector<HTMLButtonElement>('[data-board-delete]')?.addEventListener('click', async () => {
       await deleteAnnotation(item.id);
-      annotations = annotations.filter((a) => a.id !== item.id);
+      annotations = annotations.filter((a) => a.id !== idOrFallback(item.id));
       renderAll();
     });
 
@@ -509,44 +830,61 @@ function renderBoard(): void {
   });
 }
 
+function idOrFallback(id: string): string {
+  return id;
+}
+
 function renderAll(): void {
   renderSidebar();
   renderPins();
+  renderStrokes();
   renderBoard();
 }
 
-function setTool(tool: 'browse' | 'annotate'): void {
+function setTool(tool: ToolMode): void {
+  activeTool = tool;
   document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.tool === tool);
+    b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
   });
   dropOverlay.hidden = tool !== 'annotate';
-  if (tool === 'browse') {
+  drawBar.hidden = tool !== 'draw';
+  drawCanvas.dataset.drawing = String(tool === 'draw');
+  if (tool !== 'annotate') {
     composer.hidden = true;
     draftPin = null;
   }
+  if (tool === 'draw') {
+    syncCanvasSize();
+  }
 }
 
-function setActiveView(view: PageKey): void {
+function syncTabSelectionUI(view: PageKey): void {
   activeView = view;
   viewTabs.forEach((t) => {
     const active = t.dataset.viewTarget === view;
     t.classList.toggle('is-active', active);
     t.setAttribute('aria-selected', String(active));
   });
-
   const isBoard = view === 'board';
   workspacePage.hidden = isBoard;
   pageControls.hidden = isBoard;
   workspaceBoard.hidden = !isBoard;
   composer.hidden = true;
+}
 
-  if (!isBoard) {
-    const targetSrc = `${base}${view}/`;
-    if (!iframe.src.endsWith(targetSrc)) {
+function setActiveView(view: PageKey): void {
+  syncTabSelectionUI(view);
+  if (view !== 'board') {
+    const targetSrc = getIframeUrlForView(view);
+    const targetAbs = new URL(targetSrc, window.location.origin).href;
+    if (iframe.src !== targetAbs) {
       iframe.src = targetSrc;
     }
   }
   renderAll();
+  if (view !== 'board') {
+    window.requestAnimationFrame(syncCanvasSize);
+  }
 }
 
 // Wire toolbar tabs
@@ -557,18 +895,130 @@ viewTabs.forEach((tab) => {
 });
 
 document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((btn) => {
-  btn.addEventListener('click', () => setTool(btn.dataset.tool as 'browse' | 'annotate'));
+  btn.addEventListener('click', () => setTool(btn.dataset.tool as ToolMode));
 });
 
 document.querySelectorAll<HTMLButtonElement>('[data-device]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const dev = btn.dataset.device;
     document.querySelectorAll<HTMLButtonElement>('[data-device]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.device === dev);
+      b.setAttribute('aria-pressed', String(b.dataset.device === dev));
     });
     frameShell.classList.toggle('is-mobile', dev === 'mobile');
-    window.setTimeout(renderPins, 250);
+    window.setTimeout(syncCanvasSize, 250);
   });
+});
+
+// Wire pencil color & stroke width options
+drawBar.querySelectorAll<HTMLButtonElement>('[data-stroke-color]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    penColor = btn.dataset.strokeColor!;
+    drawBar.querySelectorAll<HTMLButtonElement>('[data-stroke-color]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+  });
+});
+
+drawBar.querySelectorAll<HTMLButtonElement>('[data-stroke-width]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    penWidth = Number(btn.dataset.strokeWidth) || 5;
+    drawBar.querySelectorAll<HTMLButtonElement>('[data-stroke-width]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+  });
+});
+
+async function undoLastStroke(): Promise<void> {
+  if (activeView === 'board' || undoBtn.getAttribute('aria-disabled') === 'true') return;
+  const pageStrokes = strokes.filter((s) => s.page === activeView);
+  const last = pageStrokes[pageStrokes.length - 1];
+  if (!last) return;
+  await deleteStroke(last.id);
+  strokes = strokes.filter((s) => s.id !== last.id);
+  renderAll();
+  announce('Trazo deshecho.');
+}
+
+undoBtn.addEventListener('click', () => {
+  void undoLastStroke();
+});
+
+clearBtn.addEventListener('click', async () => {
+  if (activeView === 'board' || clearBtn.getAttribute('aria-disabled') === 'true') return;
+  await clearPageStrokes(activeView);
+  strokes = strokes.filter((s) => s.page !== activeView);
+  renderAll();
+  announce('Trazos borrados.');
+});
+
+window.addEventListener('keydown', (e) => {
+  if (activeTool !== 'draw') return;
+  const tag = (document.activeElement?.tagName ?? '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    void undoLastStroke();
+  }
+});
+
+// Wire freehand pencil pointer capture on <canvas>
+function normalizedPointFromPointer(e: PointerEvent): StrokePoint {
+  const rect = drawCanvas.getBoundingClientRect();
+  const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+  const relY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+  const { scrollY, scrollHeight } = getIframeScrollMetrics();
+  return {
+    x: Math.round((relX / Math.max(1, rect.width)) * 10000) / 10000,
+    y: Math.round(Math.max(0, Math.min(1, (scrollY + relY) / scrollHeight)) * 100000) / 100000,
+  };
+}
+
+drawCanvas.addEventListener('pointerdown', (e) => {
+  if (activeTool !== 'draw' || activeView === 'board') return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  drawCanvas.setPointerCapture(e.pointerId);
+  const pt = normalizedPointFromPointer(e);
+  liveStroke = {
+    color: penColor,
+    width: penWidth,
+    points: [pt],
+    lastClientX: e.clientX,
+    lastClientY: e.clientY,
+  };
+  renderStrokes();
+});
+
+drawCanvas.addEventListener('pointermove', (e) => {
+  if (!liveStroke || !drawCanvas.hasPointerCapture(e.pointerId)) return;
+  const dist = Math.hypot(e.clientX - liveStroke.lastClientX, e.clientY - liveStroke.lastClientY);
+  if (dist < 2.5 || liveStroke.points.length >= 600) return;
+  liveStroke.lastClientX = e.clientX;
+  liveStroke.lastClientY = e.clientY;
+  liveStroke.points.push(normalizedPointFromPointer(e));
+  renderStrokes();
+});
+
+async function commitLiveStroke(): Promise<void> {
+  if (!liveStroke || activeView === 'board') {
+    liveStroke = null;
+    return;
+  }
+  const finished = liveStroke;
+  liveStroke = null;
+  const saved = await createStroke({
+    page: activeView,
+    author: authorInput.value.trim() || 'Bettsy',
+    color: finished.color,
+    width: finished.width,
+    points: finished.points,
+  });
+  strokes.push(saved);
+  renderAll();
+  announce('Trazo guardado.');
+}
+
+drawCanvas.addEventListener('lostpointercapture', () => {
+  void commitLiveStroke();
 });
 
 document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
@@ -667,24 +1117,67 @@ boardForm.addEventListener('submit', async (e) => {
   announce('Post-it agregado al tablero.');
 });
 
-// Sync pins with iframe scroll/resize
+// Sync pins & strokes with iframe scroll/resize + prevent nested /review/
 iframe.addEventListener('load', () => {
   try {
-    iframe.contentWindow?.addEventListener('scroll', renderPins, { passive: true });
-    iframe.contentWindow?.addEventListener('resize', renderPins, { passive: true });
+    const pathname = iframe.contentWindow?.location.pathname ?? '';
+    if (pathname.endsWith('/review/') || pathname.endsWith('/review')) {
+      iframe.src = base;
+      return;
+    }
+    if (pathname.endsWith('/v1/')) syncTabSelectionUI('v1');
+    else if (pathname.endsWith('/v2/')) syncTabSelectionUI('v2');
+    else if (pathname.endsWith('/v3/')) syncTabSelectionUI('v3');
+    else if (pathname === base || pathname === '/') syncTabSelectionUI('selector');
+
+    const onScrollOrResize = () => {
+      renderPins();
+      renderStrokes();
+    };
+    iframe.contentWindow?.addEventListener('scroll', onScrollOrResize, { passive: true });
+    iframe.contentWindow?.addEventListener('resize', onScrollOrResize, { passive: true });
   } catch {
-    // ignore
+    // ignore cross-origin
   }
-  renderPins();
+  syncCanvasSize();
+  renderSidebar();
 });
+
+const resizeObs = new ResizeObserver(() => {
+  syncCanvasSize();
+});
+resizeObs.observe(frameShell);
 
 document.querySelector<HTMLButtonElement>('[data-refresh-btn]')?.addEventListener('click', async () => {
-  annotations = await fetchAnnotations();
+  const [nextNotes, nextStrokes] = await Promise.all([fetchAnnotations(), fetchStrokes()]);
+  annotations = nextNotes;
+  strokes = nextStrokes;
   renderAll();
+  announce('Notas y trazos actualizados.');
 });
 
-// Initial load
+// Initial load & deep-link params (?page=selector|v1|v2|v3|board&tool=draw|annotate|browse)
 (async () => {
-  annotations = await fetchAnnotations();
+  const params = new URLSearchParams(window.location.search);
+  const pageParam = params.get('page');
+  const toolParam = params.get('tool');
+
+  if (
+    pageParam === 'selector' ||
+    pageParam === 'v1' ||
+    pageParam === 'v2' ||
+    pageParam === 'v3' ||
+    pageParam === 'board'
+  ) {
+    setActiveView(pageParam);
+  }
+  if (toolParam === 'draw' || toolParam === 'annotate' || toolParam === 'browse') {
+    setTool(toolParam);
+  }
+
+  const [loadedNotes, loadedStrokes] = await Promise.all([fetchAnnotations(), fetchStrokes()]);
+  annotations = loadedNotes;
+  strokes = loadedStrokes;
+  syncCanvasSize();
   renderAll();
 })();

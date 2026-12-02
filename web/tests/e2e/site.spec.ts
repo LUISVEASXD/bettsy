@@ -77,6 +77,64 @@ async function mockExternalAndApi(page: Page): Promise<void> {
       }
       await routeReq.continue();
     });
+
+    const strokes: Array<Record<string, unknown>> = [];
+    let strokeSeq = 1;
+    await page.route('**/api/strokes**', async (routeReq) => {
+      const method = routeReq.request().method();
+      const url = new URL(routeReq.request().url());
+      if (method === 'GET') {
+        await routeReq.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: strokes }),
+        });
+        return;
+      }
+      if (method === 'POST') {
+        const body = routeReq.request().postDataJSON() as Record<string, unknown>;
+        const created = {
+          id: `mock-stroke-${strokeSeq++}`,
+          page: body.page ?? 'v1',
+          author: body.author ?? 'Bettsy',
+          color: body.color ?? '#ff4d5e',
+          width: body.width ?? 5,
+          points: body.points ?? [],
+          createdAt: new Date().toISOString(),
+        };
+        strokes.push(created);
+        await routeReq.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(created),
+        });
+        return;
+      }
+      if (method === 'DELETE') {
+        const pageFilter = url.searchParams.get('page');
+        if (pageFilter) {
+          let deleted = 0;
+          for (let i = strokes.length - 1; i >= 0; i--) {
+            if (strokes[i].page === pageFilter) {
+              strokes.splice(i, 1);
+              deleted++;
+            }
+          }
+          await routeReq.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ deleted }),
+          });
+          return;
+        }
+        const id = url.pathname.split('/').pop() ?? '';
+        const idx = strokes.findIndex((s) => s.id === id);
+        if (idx >= 0) strokes.splice(idx, 1);
+        await routeReq.fulfill({ status: 204, body: '' });
+        return;
+      }
+      await routeReq.continue();
+    });
   }
 }
 
@@ -240,6 +298,25 @@ test('review wrapper and Miro board create, inspect, and delete notes cleanly', 
   // Verify note appears in sidebar and pin is rendered
   await expect(page.locator('[data-notes-list]')).toContainText('Probar cambio de frase en portada');
   await expect(page.locator('[data-pin-layer] .rv-pin')).toHaveCount(1);
+
+  // Switch to pencil draw tool, draw a freehand stroke on the canvas, verify sidebar & undo
+  await page.locator('[data-tool="draw"]').click();
+  await expect(page.locator('[data-tool="draw"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-draw-bar]')).toBeVisible();
+  await expect(page.locator('[data-stroke-undo]')).toHaveAttribute('aria-disabled', 'true');
+
+  const box = await page.locator('[data-draw-canvas]').boundingBox();
+  expect(box).toBeTruthy();
+  await page.mouse.move(box!.x + 180, box!.y + 220);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 260, box!.y + 250, { steps: 6 });
+  await page.mouse.move(box!.x + 310, box!.y + 210, { steps: 6 });
+  await page.mouse.up();
+
+  await expect(page.locator('[data-stroke-undo]')).toHaveAttribute('aria-disabled', 'false');
+  await expect(page.locator('[data-notes-list]')).toContainText('Trazo #1');
+  await page.locator('[data-stroke-undo]').click();
+  await expect(page.locator('[data-stroke-undo]')).toHaveAttribute('aria-disabled', 'true');
 
   // Switch to Miro board tab and verify sticky note + add a free sticky
   await page.locator('[data-view-target="board"]').click();
