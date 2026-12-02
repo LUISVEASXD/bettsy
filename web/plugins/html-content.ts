@@ -189,23 +189,14 @@ export function htmlContentPlugin(): Plugin {
         }
 
         // 3) Inject Open Graph & Twitter tags for WhatsApp link preview
-        const ogSlug = ctx.filename.includes('/v2/') ? 'sofa-noche' : 'silueta-sol';
+        const ogSlug = 'sofa-noche';
         const ogEntry = manifest[ogSlug] ?? manifest['silueta-sol'];
         const ogMaxW = ogEntry.widths[ogEntry.widths.length - 1];
         const relativeOgPath = `${base}img/${ogSlug}-${ogMaxW}.${ogEntry.fallbackExt}`;
         const siteUrl = process.env.SITE_URL?.replace(/\/$/, '') ?? '';
         const ogImageUrl = siteUrl ? `${siteUrl}${relativeOgPath}` : relativeOgPath;
 
-        const pageVariant = ctx.filename.includes('/v1/')
-          ? 'Edición Noir'
-          : ctx.filename.includes('/v2/')
-            ? 'Edición Bordeaux'
-            : ctx.filename.includes('/v3/')
-              ? 'Edición Revista'
-              : ctx.filename.includes('/review/')
-                ? 'Estudio de Revisión'
-                : 'Invitación de cumpleaños';
-        const ogTitle = `${event.name} · ${pageVariant} — ${event.event.dateLabel} en ${event.event.venue}`;
+        const ogTitle = `${event.name} — ${event.event.dateLabel} en ${event.event.venue}`;
         const ogDesc = `${event.article.dek} ${event.event.dateLabel}, ${event.event.timeLabel}, ${event.event.venue} (${event.event.city}).`;
 
         const tags: HtmlTagDescriptor[] = [

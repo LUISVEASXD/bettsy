@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{name}} · Edición Bordeaux — {{event.dateLabel}} en {{event.venue}}</title>
+    <title>{{name}} — {{event.dateLabel}} en {{event.venue}}</title>
     <meta name="description" content="{{article.dek}}" />
     <meta name="theme-color" content="#140b0d" />
   </head>
@@ -135,9 +135,9 @@
             <iframe
               class="map-frame bx-map"
               title="Ubicación de Santa Birra en Guayaquil"
-              loading="lazy"
-              referrerpolicy="no-referrer-when-downgrade"
-              src="https://www.google.com/maps?q={{event.lat}},{{event.lng}}&z=17&output=embed"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"
+              src="{{event.mapEmbedUrl}}"
             ></iframe>
 
             <div class="bx-invite-actions" data-invite-actions>

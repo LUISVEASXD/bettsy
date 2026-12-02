@@ -94,6 +94,17 @@ test('interactive flows (order, step quiz, clean WhatsApp RSVP, .ics, lightbox) 
 
   await page.goto('/v2/', { waitUntil: 'networkidle' });
 
+  // Clean title & OG metadata without "Edición Bordeaux", plus official Google Maps /maps/embed URL
+  await expect(page).toHaveTitle('Bettsy — Sábado 5 de diciembre en Santa Birra');
+  const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
+  expect(ogTitle).toBe('Bettsy — Sábado 5 de diciembre en Santa Birra');
+  expect(ogTitle).not.toContain('Bordeaux');
+
+  const mapSrc = await page.locator('iframe.map-frame').getAttribute('src');
+  expect(mapSrc).toBeTruthy();
+  expect(mapSrc!.startsWith('https://www.google.com/maps/embed?pb=')).toBe(true);
+  expect(mapSrc).toContain('0x4620fd87b36d7e01');
+
   // No links to removed editions or review studio, and phone number not shown visibly in RSVP
   await expect(
     page.locator('a[href*="/v1/"], a[href*="/v3/"], a[href*="/review"]'),

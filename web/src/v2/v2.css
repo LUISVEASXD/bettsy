@@ -445,7 +445,7 @@
 
 .bx-map {
   margin-top: 0.95rem;
-  filter: sepia(0.28) hue-rotate(310deg) brightness(0.84) contrast(1.06);
+  border-radius: 6px;
 }
 
 .bx-invite-actions {
