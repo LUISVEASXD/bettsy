@@ -18,11 +18,10 @@ func setupTestHandler(t *testing.T) http.Handler {
 	dir := t.TempDir()
 
 	files := map[string]string{
-		"index.html":                  "<!doctype html><html><body>Redirect</body></html>",
-		"v2/index.html":               "<!doctype html><html><body>V2 Bordeaux</body></html>",
-		"assets/app-123.js":           "console.log('bettsy');",
-		"img/test-640.webp":           "RIFFFAKEWEBP",
-		"maps/santa-birra-calle.webp": "RIFFFAKEMAP",
+		"index.html":        "<!doctype html><html><body>Redirect</body></html>",
+		"v2/index.html":     "<!doctype html><html><body>V2 Bordeaux</body></html>",
+		"assets/app-123.js": "console.log('bettsy');",
+		"img/test-640.webp": "RIFFFAKEWEBP",
 	}
 	for rel, content := range files {
 		full := filepath.Join(dir, filepath.FromSlash(rel))
@@ -159,8 +158,8 @@ func TestSecurityHeadersAndCaching(t *testing.T) {
 	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
 		t.Fatalf("expected X-Frame-Options DENY, got %q", got)
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "frame-src 'none'") {
-		t.Fatalf("CSP must lock down frame-src 'none', got %q", got)
+	if got := rec.Header().Get("Content-Security-Policy"); !strings.Contains(got, "https://www.google.com") {
+		t.Fatalf("CSP must allow Google Maps iframe, got %q", got)
 	}
 	if got := rec.Header().Get("Permissions-Policy"); !strings.Contains(got, "geolocation=()") {
 		t.Fatalf("missing Permissions-Policy header, got %q", got)
@@ -169,8 +168,8 @@ func TestSecurityHeadersAndCaching(t *testing.T) {
 		t.Fatalf("expected no-cache for HTML, got %q", got)
 	}
 
-	// Immutable assets (including self-hosted maps) -> 1-year cache
-	for _, assetPath := range []string{"/assets/app-123.js", "/img/test-640.webp", "/maps/santa-birra-calle.webp"} {
+	// Immutable assets -> 1-year cache
+	for _, assetPath := range []string{"/assets/app-123.js", "/img/test-640.webp"} {
 		aReq := httptest.NewRequest(http.MethodGet, assetPath, nil)
 		aRec := httptest.NewRecorder()
 		h.ServeHTTP(aRec, aReq)

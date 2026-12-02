@@ -32,7 +32,7 @@ const cspHeader = "default-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"script-src 'self'; " +
 	"font-src 'self' data:; " +
-	"frame-src 'none'; " +
+	"frame-src https://www.google.com https://maps.google.com; " +
 	"object-src 'none'; " +
 	"frame-ancestors 'none'; " +
 	"connect-src 'self'; " +
@@ -196,8 +196,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		}
 		cleanPath := path.Clean("/" + r.URL.Path)
 		if strings.HasPrefix(cleanPath, "/assets/") ||
-			strings.HasPrefix(cleanPath, "/img/") ||
-			strings.HasPrefix(cleanPath, "/maps/") {
+			strings.HasPrefix(cleanPath, "/img/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else if strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(cleanPath, ".html") {
 			w.Header().Set("Cache-Control", "no-cache")

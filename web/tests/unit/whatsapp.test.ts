@@ -6,7 +6,7 @@ import {
 } from '../../src/shared/whatsapp';
 
 const TEMPLATE =
-  '¡Hola Bettsy! Soy {nombre} y confirmo mi asistencia a tu cumple este sábado 5 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}';
+  '¡Hola Bettsy! Soy {nombre} y confirmo mi asistencia a tu cumple el sábado 12 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}';
 
 describe('whatsapp & private rsvp link builder', () => {
   it('builds private server /rsvp endpoint URL without exposing phone numbers', () => {

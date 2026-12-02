@@ -2,6 +2,7 @@ export interface EventInfo {
   venue: string;
   city: string;
   mapsUrl: string;
+  mapEmbedUrl?: string;
   lat: number;
   lng: number;
   startISO: string;

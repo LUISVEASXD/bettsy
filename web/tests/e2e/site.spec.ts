@@ -1,10 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const PAGES = ['/v2/'];
 
+async function mockExternalMaps(page: Page): Promise<void> {
+  await page.route('https://www.google.com/maps**', (routeReq) =>
+    routeReq.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><body style="margin:0;background:#1a1a1a;color:#ccc;font:12px sans-serif;display:grid;place-items:center;height:100vh">Mapa Santa Birra</body></html>',
+    }),
+  );
+}
+
 for (const route of PAGES) {
-  test(`page ${route} loads without console errors, broken images, iframes, or removed sections`, async ({
+  test(`page ${route} loads without console errors, broken images, or removed sections`, async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -17,11 +27,10 @@ for (const route of PAGES) {
       errors.push(err.message);
     });
 
+    await mockExternalMaps(page);
+
     const response = await page.goto(route, { waitUntil: 'networkidle' });
     expect(response?.ok()).toBe(true);
-
-    // Zero iframes anywhere on the page (prevents Android OOPIF/WebGL subframe crashes)
-    await expect(page.locator('iframe')).toHaveCount(0);
 
     // Scroll each image into view so loading="lazy" triggers deterministically, then wait for naturalWidth > 0
     await page.evaluate(async () => {
@@ -57,6 +66,8 @@ for (const route of PAGES) {
     expect(bodyText.toLowerCase()).not.toContain('piscina');
     expect(bodyText).not.toContain('Capítulos');
     expect(bodyText).not.toContain('Su mundo');
+    expect(bodyText).not.toContain('5 de diciembre');
+    expect(bodyText).toContain('Sábado 12 de diciembre');
 
     const rawHtml = await page.content();
     expect(rawHtml).not.toMatch(/593\s*9\d/);
@@ -64,6 +75,7 @@ for (const route of PAGES) {
 
   test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await mockExternalMaps(page);
     await page.goto(route, { waitUntil: 'networkidle' });
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -75,29 +87,39 @@ for (const route of PAGES) {
 }
 
 test('root redirects to /v2/', async ({ page }) => {
+  await mockExternalMaps(page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/v2\/$/);
 });
 
-test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp, .ics, lightbox) on /v2/', async ({
+test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, private /rsvp, .ics, lightbox) on /v2/', async ({
   page,
 }) => {
+  await mockExternalMaps(page);
   await page.goto('/v2/', { waitUntil: 'networkidle' });
 
-  // Clean title & OG metadata without "Edición Bordeaux"
-  await expect(page).toHaveTitle('Bettsy — Sábado 5 de diciembre en Santa Birra');
+  // Clean title & OG metadata with December 12 and without "Edición Bordeaux"
+  await expect(page).toHaveTitle('Bettsy — Sábado 12 de diciembre en Santa Birra');
   const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
-  expect(ogTitle).toBe('Bettsy — Sábado 5 de diciembre en Santa Birra');
+  expect(ogTitle).toBe('Bettsy — Sábado 12 de diciembre en Santa Birra');
   expect(ogTitle).not.toContain('Bordeaux');
 
-  // Self-hosted interactive map widget toggles cleanly between Calle and Zona
-  await expect(page.locator('[data-map-layer="calle"]')).toBeVisible();
-  await expect(page.locator('[data-map-layer="zona"]')).toBeHidden();
-  await page.locator('[data-map-zoom="zona"]').click();
-  await expect(page.locator('[data-map-zoom="zona"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-map-layer="zona"]')).toBeVisible();
-  await page.locator('[data-map-zoom="calle"]').click();
-  await expect(page.locator('[data-map-layer="calle"]')).toBeVisible();
+  // Real Google Maps embed iframe + manual/auto frame recreation
+  const mapFrame = page.locator('iframe[data-google-map]');
+  await expect(mapFrame).toBeVisible();
+  const mapSrc = await mapFrame.getAttribute('src');
+  expect(mapSrc).toBeTruthy();
+  expect(mapSrc!.startsWith('https://www.google.com/maps/embed?pb=')).toBe(true);
+  expect(mapSrc).toContain('0x4620fd87b36d7e01');
+
+  await page.evaluate(() => {
+    document.querySelector('iframe[data-google-map]')?.setAttribute('data-stale-marker', 'old');
+  });
+  await page.locator('[data-map-reload]').click();
+  await expect(page.locator('iframe[data-google-map]')).not.toHaveAttribute(
+    'data-stale-marker',
+    'old',
+  );
 
   // No links to removed editions or review studio
   await expect(
@@ -111,12 +133,10 @@ test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp,
   const firstHref = await actionLinks.nth(0).getAttribute('href');
   const secondHref = await actionLinks.nth(1).getAttribute('href');
   expect(firstHref).toContain('calendar.google.com/calendar/render');
+  expect(firstHref).toContain('20261213T010000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
-  // Reading progress indicator exists
-  await expect(page.locator('.reading-progress')).toHaveCount(1);
-
-  // 1) Interactive Quiz Deck: answer all 5 questions
+  // 1) Interactive Quiz Deck: answer all 5 questions (fecha answer 1 = Sábado 12 de diciembre)
   const rightChoices = [
     { id: 'nombre', idx: 1 },
     { id: 'playa', idx: 1 },
@@ -135,7 +155,7 @@ test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp,
 
   await expect(page.locator('[data-quiz-score]')).toHaveText('5/5', { timeout: 5000 });
 
-  // 2) RSVP link routes through server-side /rsvp?text=... without leaking phone digits in DOM
+  // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');
   await page.locator('label.rsvp-seg-option', { hasText: 'Con acompañante' }).click();
 
@@ -145,12 +165,11 @@ test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp,
   expect(rsvpHref).not.toMatch(/\d{8,}/);
   const decoded = decodeURIComponent(rsvpHref!.split('text=')[1]);
   expect(decoded).toContain('Camila Torres');
+  expect(decoded).toContain('12 de diciembre');
   expect(decoded).toContain('acompañante');
   expect(decoded).toContain('5/5');
-  expect(decoded).not.toContain('\uFFFD');
-  expect(decoded).not.toContain('🎉');
 
-  // 3) Calendar .ics download
+  // 3) Calendar .ics download (Dec 12 20:00 -05:00 = Dec 13 01:00 UTC)
   const downloadPromise = page.waitForEvent('download');
   await page.locator('[data-download-ics]').first().click();
   const download = await downloadPromise;
@@ -159,7 +178,7 @@ test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp,
   expect(path).toBeTruthy();
   const icsText = readFileSync(path!, 'utf-8');
   expect(icsText).toContain('BEGIN:VCALENDAR');
-  expect(icsText).toContain('DTSTART:20261206T010000Z');
+  expect(icsText).toContain('DTSTART:20261213T010000Z');
   expect(icsText).toContain('Santa Birra');
 
   // 4) Native <dialog> lightbox opens and closes

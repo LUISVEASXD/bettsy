@@ -13,7 +13,7 @@
 
     <header class="bx-topbar">
       <div class="bx-topbar-inner">
-        <span class="bx-top-meta">Cumpleaños · 05.12.2026</span>
+        <span class="bx-top-meta">Cumpleaños · 12.12.2026</span>
         <nav class="bx-nav" aria-label="Secciones de la invitación">
           <a href="#invitacion">Invitación</a>
           <a href="#momentos">Postales</a>
@@ -132,58 +132,29 @@
               </div>
             </div>
 
-            <div class="map-widget bx-map" data-map-widget role="region" aria-label="Mapa de ubicación de Santa Birra">
-              <a
-                class="map-widget-canvas"
-                href="{{event.mapsUrl}}"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Abrir ubicación de {{event.venue}} en Google Maps"
+            <div class="map-shell bx-map" data-map-widget>
+              <iframe
+                class="map-frame"
+                data-google-map
+                data-embed-src="{{event.mapEmbedUrl}}"
+                title="Ubicación de Santa Birra en Guayaquil"
+                allowfullscreen
+                referrerpolicy="strict-origin-when-cross-origin"
+                src="{{event.mapEmbedUrl}}"
+              ></iframe>
+              <button
+                type="button"
+                class="map-reload-btn"
+                data-map-reload
+                aria-label="Recargar mapa interactivo"
+                title="Recargar mapa"
               >
-                <picture data-map-layer="calle">
-                  <source srcset="{{base}}maps/santa-birra-calle.webp" type="image/webp" />
-                  <img
-                    src="{{base}}maps/santa-birra-calle.jpg"
-                    alt="Mapa de calles de Santa Birra en Urdesa Central, Guayaquil"
-                    width="900"
-                    height="480"
-                    decoding="async"
-                  />
-                </picture>
-                <picture data-map-layer="zona" hidden>
-                  <source srcset="{{base}}maps/santa-birra-zona.webp" type="image/webp" />
-                  <img
-                    src="{{base}}maps/santa-birra-zona.jpg"
-                    alt="Mapa general de Urdesa Central en Guayaquil"
-                    width="900"
-                    height="480"
-                    decoding="async"
-                  />
-                </picture>
-                <span class="map-pin-marker" aria-hidden="true">
-                  <span class="map-pin-label">{{event.venue}}</span>
-                  <svg width="30" height="38" viewBox="0 0 30 38" fill="none">
-                    <path d="M15 37C15 37 28 23.6 28 14C28 6.82 22.18 1 15 1C7.82 1 2 6.82 2 14C2 23.6 15 37 15 37Z" fill="#DB2736" stroke="#FFFFFF" stroke-width="2"/>
-                    <circle cx="15" cy="14" r="5" fill="#FFFFFF"/>
-                  </svg>
-                </span>
-              </a>
-              <a
-                class="map-open-pill"
-                href="{{event.mapsUrl}}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>Abrir en Maps</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                  <path d="M14 3h7v7M10 14L21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6" />
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <path d="M21 3v6h-6" />
                 </svg>
-              </a>
-              <div class="map-zoom-controls" role="group" aria-label="Zoom del mapa">
-                <button type="button" class="map-zoom-btn" data-map-zoom="calle" aria-pressed="true">Calle</button>
-                <button type="button" class="map-zoom-btn" data-map-zoom="zona" aria-pressed="false">Zona</button>
-              </div>
-              <span class="map-attrib">© OpenStreetMap</span>
+                <span>Mapa</span>
+              </button>
             </div>
 
             <div class="bx-invite-actions" data-invite-actions>
