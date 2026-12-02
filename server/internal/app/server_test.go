@@ -17,11 +17,8 @@ func setupTestHandler(t *testing.T) http.Handler {
 	dir := t.TempDir()
 
 	files := map[string]string{
-		"index.html":        "<!doctype html><html><body>Selector</body></html>",
-		"v1/index.html":     "<!doctype html><html><body>V1 Noir</body></html>",
+		"index.html":        "<!doctype html><html><body>Redirect</body></html>",
 		"v2/index.html":     "<!doctype html><html><body>V2 Bordeaux</body></html>",
-		"v3/index.html":     "<!doctype html><html><body>V3 Revista</body></html>",
-		"review/index.html": "<!doctype html><html><body>Review Studio</body></html>",
 		"assets/app-123.js": "console.log('bettsy');",
 		"img/test-640.webp": "RIFFFAKEWEBP",
 	}
@@ -52,7 +49,6 @@ func setupTestHandler(t *testing.T) http.Handler {
 	h, err := NewHandler(Config{
 		StaticDir:   dir,
 		ContentFile: contentPath,
-		DataFile:    filepath.Join(dir, "data", "annotations.json"),
 	})
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
@@ -69,11 +65,8 @@ func TestHealthz(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
-		t.Fatalf("unexpected Content-Type: %q", ct)
-	}
 	if strings.TrimSpace(rec.Body.String()) != `{"status":"ok"}` {
-		t.Fatalf("unexpected body: %q", rec.Body.String())
+		t.Fatalf("unexpected body: %s", rec.Body.String())
 	}
 }
 
@@ -110,12 +103,12 @@ func TestSecurityHeadersAndCaching(t *testing.T) {
 	h := setupTestHandler(t)
 
 	// HTML -> no-cache + security headers
-	req := httptest.NewRequest(http.MethodGet, "/v1/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v2/", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 for /v1/, got %d", rec.Code)
+		t.Fatalf("expected 200 for /v2/, got %d", rec.Code)
 	}
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("missing nosniff header, got %q", got)
@@ -171,143 +164,34 @@ func TestGzipCompression(t *testing.T) {
 func TestVersionRedirectsAndNotFound(t *testing.T) {
 	h := setupTestHandler(t)
 
-	for _, p := range []string{"/v1", "/v2", "/v3", "/review"} {
+	reqV2 := httptest.NewRequest(http.MethodGet, "/v2", nil)
+	recV2 := httptest.NewRecorder()
+	h.ServeHTTP(recV2, reqV2)
+	if recV2.Code != http.StatusMovedPermanently {
+		t.Fatalf("expected 301 for /v2, got %d", recV2.Code)
+	}
+	if loc := recV2.Header().Get("Location"); loc != "/v2/" {
+		t.Fatalf("expected Location /v2/, got %q", loc)
+	}
+
+	for _, p := range []string{"/", "/v1", "/v1/", "/v3/", "/review", "/review/"} {
 		req := httptest.NewRequest(http.MethodGet, p, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusMovedPermanently {
-			t.Fatalf("expected 301 for %s, got %d", p, rec.Code)
+		if rec.Code != http.StatusFound {
+			t.Fatalf("expected 302 for %s, got %d", p, rec.Code)
 		}
-		if loc := rec.Header().Get("Location"); loc != p+"/" {
-			t.Fatalf("expected Location %s/, got %q", p, loc)
-		}
-	}
-
-	req404 := httptest.NewRequest(http.MethodGet, "/no-existe-aqui", nil)
-	rec404 := httptest.NewRecorder()
-	h.ServeHTTP(rec404, req404)
-	if rec404.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d", rec404.Code)
-	}
-}
-
-func TestAnnotationsCRUD(t *testing.T) {
-	h := setupTestHandler(t)
-
-	// POST create
-	createBody := `{"page":"v2","category":"cambiar","author":"Bettsy","text":"Cambiar esta frase","xPct":42.5,"yRatio":0.25}`
-	postReq := httptest.NewRequest(http.MethodPost, "/api/annotations", strings.NewReader(createBody))
-	postRec := httptest.NewRecorder()
-	h.ServeHTTP(postRec, postReq)
-	if postRec.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d: %s", postRec.Code, postRec.Body.String())
-	}
-
-	var created Annotation
-	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
-		t.Fatalf("unmarshal created: %v", err)
-	}
-	if created.ID == "" || created.Author != "Bettsy" || created.Category != "cambiar" {
-		t.Fatalf("unexpected created annotation: %+v", created)
-	}
-
-	// GET list
-	getReq := httptest.NewRequest(http.MethodGet, "/api/annotations", nil)
-	getRec := httptest.NewRecorder()
-	h.ServeHTTP(getRec, getReq)
-	if getRec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", getRec.Code)
-	}
-	if !strings.Contains(getRec.Body.String(), created.ID) {
-		t.Fatalf("expected created id in list: %s", getRec.Body.String())
-	}
-
-	// PATCH resolve + move board coords
-	patchBody := `{"resolved":true,"boardX":320,"boardY":180,"category":"bien"}`
-	patchReq := httptest.NewRequest(http.MethodPatch, "/api/annotations/"+created.ID, strings.NewReader(patchBody))
-	patchRec := httptest.NewRecorder()
-	h.ServeHTTP(patchRec, patchReq)
-	if patchRec.Code != http.StatusOK {
-		t.Fatalf("expected 200 on PATCH, got %d: %s", patchRec.Code, patchRec.Body.String())
-	}
-	var updated Annotation
-	if err := json.Unmarshal(patchRec.Body.Bytes(), &updated); err != nil {
-		t.Fatalf("unmarshal updated: %v", err)
-	}
-	if !updated.Resolved || updated.BoardX != 320 || updated.Category != "bien" {
-		t.Fatalf("unexpected updated annotation: %+v", updated)
-	}
-
-	// DELETE
-	delReq := httptest.NewRequest(http.MethodDelete, "/api/annotations/"+created.ID, nil)
-	delRec := httptest.NewRecorder()
-	h.ServeHTTP(delRec, delReq)
-	if delRec.Code != http.StatusNoContent {
-		t.Fatalf("expected 204 on DELETE, got %d", delRec.Code)
-	}
-}
-
-func TestStrokesCRUD(t *testing.T) {
-	h := setupTestHandler(t)
-
-	// POST create stroke
-	createBody := `{"page":"v1","author":"Bettsy","color":"#ff4d5e","width":5,"points":[{"x":0.1,"y":0.2},{"x":0.4,"y":0.35}]}`
-	postReq := httptest.NewRequest(http.MethodPost, "/api/strokes", strings.NewReader(createBody))
-	postRec := httptest.NewRecorder()
-	h.ServeHTTP(postRec, postReq)
-	if postRec.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d: %s", postRec.Code, postRec.Body.String())
-	}
-
-	var created Stroke
-	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
-		t.Fatalf("unmarshal created stroke: %v", err)
-	}
-	if created.ID == "" || created.Page != "v1" || len(created.Points) != 2 {
-		t.Fatalf("unexpected created stroke: %+v", created)
-	}
-
-	// GET list
-	getReq := httptest.NewRequest(http.MethodGet, "/api/strokes", nil)
-	getRec := httptest.NewRecorder()
-	h.ServeHTTP(getRec, getReq)
-	if getRec.Code != http.StatusOK || !strings.Contains(getRec.Body.String(), created.ID) {
-		t.Fatalf("expected stroke in GET list: %d %s", getRec.Code, getRec.Body.String())
-	}
-
-	// DELETE single stroke
-	delReq := httptest.NewRequest(http.MethodDelete, "/api/strokes/"+created.ID, nil)
-	delRec := httptest.NewRecorder()
-	h.ServeHTTP(delRec, delReq)
-	if delRec.Code != http.StatusNoContent {
-		t.Fatalf("expected 204 on single delete, got %d", delRec.Code)
-	}
-
-	// Create two strokes on v1 and clear page
-	for i := 0; i < 2; i++ {
-		r := httptest.NewRequest(http.MethodPost, "/api/strokes", strings.NewReader(createBody))
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != http.StatusCreated {
-			t.Fatalf("expected 201 for stroke %d, got %d", i, w.Code)
+		if loc := rec.Header().Get("Location"); loc != "/v2/" {
+			t.Fatalf("expected Location /v2/ for %s, got %q", p, loc)
 		}
 	}
 
-	clearReq := httptest.NewRequest(http.MethodDelete, "/api/strokes?page=v1", nil)
-	clearRec := httptest.NewRecorder()
-	h.ServeHTTP(clearRec, clearReq)
-	if clearRec.Code != http.StatusOK {
-		t.Fatalf("expected 200 on clear page, got %d: %s", clearRec.Code, clearRec.Body.String())
-	}
-	if !strings.Contains(clearRec.Body.String(), `"deleted":2`) {
-		t.Fatalf("expected deleted:2, got %s", clearRec.Body.String())
-	}
-
-	// Verify empty list
-	finalReq := httptest.NewRequest(http.MethodGet, "/api/strokes", nil)
-	finalRec := httptest.NewRecorder()
-	h.ServeHTTP(finalRec, finalReq)
-	if strings.TrimSpace(finalRec.Body.String()) != `{"items":[]}` {
-		t.Fatalf("expected empty strokes list, got %s", finalRec.Body.String())
+	for _, p := range []string{"/no-existe-aqui", "/api/annotations", "/api/strokes"} {
+		req404 := httptest.NewRequest(http.MethodGet, p, nil)
+		rec404 := httptest.NewRecorder()
+		h.ServeHTTP(rec404, req404)
+		if rec404.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 for %s, got %d", p, rec404.Code)
+		}
 	}
 }

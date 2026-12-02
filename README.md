@@ -1,11 +1,8 @@
 # Bettsy · Edición Especial de Cumpleaños
 
-Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 5 de diciembre de 2026, 8:00 p. m.** en **Santa Birra, Guayaquil**). Incluye tres ediciones completas comparables desde el selector inicial:
+Sitio-invitación editorial en estilo revista digital para el cumpleaños de **Bettsy** (**Sábado 5 de diciembre de 2026, 8:00 p. m.** en **Santa Birra, Guayaquil**). Publica una única edición, **V2 Bordeaux (`/v2/`)**, y la raíz (`/`) redirige directamente a ella:
 
-- **Selector (`/`)**: portada comparativa entre las tres ediciones.
-- **V1 Noir (`/v1/`)**: estética editorial negro y marfil con tríptico en Salinas e invitación con foto sentada en el sofá.
 - **V2 Bordeaux (`/v2/`)**: póster editorial burdeos y tonos nude con recorte transparente superpuesto al titular gigante `BETTSY`, datos directos y quiz interactivo.
-- **V3 Revista (`/v3/`)**: edición revista en papel marfil con pase nocturno de invitación, galería limpia de `imgUSAR` y quiz interactivo paso a paso.
 
 ## Arquitectura multilenguaje
 
@@ -22,8 +19,7 @@ bettsy/
 │   ├── requirements.txt        # Completo (+ rembg[cpu])
 │   └── tests/test_images.py
 ├── web/                        # TypeScript + Vite 6 multi-página + CSS moderno + Vitest + Playwright
-│   ├── index.html              # Selector de ediciones
-│   ├── v1/index.html           # Edición V1 Noir
+│   ├── index.html              # Redirección a /v2/
 │   ├── v2/index.html           # Edición V2 Bordeaux
 │   ├── plugins/html-content.ts # Inyección estática de contenido, <picture> responsivo y metas OG
 │   ├── public/img/             # Variantes WebP/JPG/PNG generadas (commiteadas para CI/Docker/Pages)

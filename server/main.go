@@ -38,7 +38,6 @@ func main() {
 	port := flag.String("port", envOrDefault("PORT", "8080"), "HTTP listen port")
 	staticDir := flag.String("static", envOrDefault("STATIC_DIR", "../web/dist"), "Path to built static web assets")
 	contentFile := flag.String("content", envOrDefault("CONTENT_FILE", "../content/event.json"), "Path to event.json")
-	dataFile := flag.String("data", envOrDefault("DATA_FILE", "../data/annotations.json"), "Path to persistent annotations JSON file")
 	healthcheck := flag.Bool("healthcheck", false, "Run local HTTP healthcheck against /healthz and exit")
 	flag.Parse()
 
@@ -49,7 +48,6 @@ func main() {
 	handler, err := app.NewHandler(app.Config{
 		StaticDir:   *staticDir,
 		ContentFile: *contentFile,
-		DataFile:    *dataFile,
 		Logger:      log.Default(),
 	})
 	if err != nil {

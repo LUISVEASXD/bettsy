@@ -18,7 +18,6 @@ import (
 type Config struct {
 	StaticDir   string
 	ContentFile string
-	DataFile    string
 	Logger      *log.Logger
 }
 
@@ -42,18 +41,6 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		return nil, fmt.Errorf("ContentFile is required")
 	}
 	eventBytes, err := loadSanitizedEvent(cfg.ContentFile)
-	if err != nil {
-		return nil, err
-	}
-	annotations, err := NewAnnotationStore(cfg.DataFile)
-	if err != nil {
-		return nil, err
-	}
-	strokesFile := ""
-	if cfg.DataFile != "" {
-		strokesFile = filepath.Join(filepath.Dir(cfg.DataFile), "strokes.json")
-	}
-	strokes, err := NewStrokeStore(strokesFile)
 	if err != nil {
 		return nil, err
 	}
@@ -82,23 +69,21 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		_, _ = w.Write(eventBytes)
 	})
 
-	registerAnnotationRoutes(mux, annotations)
-	registerStrokeRoutes(mux, strokes)
-
-	mux.HandleFunc("/v1", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/v1/", http.StatusMovedPermanently)
-	})
 	mux.HandleFunc("/v2", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v2/", http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("/v3", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/v3/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("/review", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/review/", http.StatusMovedPermanently)
-	})
+	redirectToV2 := func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/v2/", http.StatusFound)
+	}
+	for _, legacyPath := range []string{"/v1", "/v1/", "/v3", "/v3/", "/review", "/review/"} {
+		mux.HandleFunc(legacyPath, redirectToV2)
+	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/v2/", http.StatusFound)
+			return
+		}
 		cleanPath := path.Clean("/" + r.URL.Path)
 		if strings.HasPrefix(cleanPath, "/assets/") || strings.HasPrefix(cleanPath, "/img/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
