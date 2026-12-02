@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es-EC">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{name}} · Revisión y Tablero de Notas</title>
+    <meta name="description" content="Modo revisión y pizarra colaborativa tipo Miro para anotar cambios, frases e ideas sobre las ediciones de Bettsy." />
+    <meta name="theme-color" content="#121011" />
+  </head>
+  <body>
+    <div class="rv-app" data-review-app>
+      <header class="rv-toolbar" aria-label="Barra de herramientas de revisión">
+        <div class="rv-bar-group">
+          <a class="rv-back" href="{{base}}" title="Volver al selector">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M19 12H5M11 6l-6 6 6 6" />
+            </svg>
+            <span>Ediciones</span>
+          </a>
+
+          <div class="rv-mode-tabs" role="tablist" aria-label="Vista de revisión">
+            <button type="button" class="rv-tab is-active" role="tab" aria-selected="true" data-view-target="v1">V1 Noir</button>
+            <button type="button" class="rv-tab" role="tab" aria-selected="false" data-view-target="v2">V2 Bordeaux</button>
+            <button type="button" class="rv-tab" role="tab" aria-selected="false" data-view-target="v3">V3 Revista</button>
+            <button type="button" class="rv-tab rv-tab-board" role="tab" aria-selected="false" data-view-target="board">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>Tablero Miro</span>
+              <span class="rv-count-badge" data-total-count>0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rv-bar-group rv-page-controls" data-page-controls>
+          <div class="rv-seg" role="group" aria-label="Herramienta de puntero">
+            <button type="button" class="rv-seg-btn is-active" data-tool="browse">Navegar</button>
+            <button type="button" class="rv-seg-btn rv-seg-pin" data-tool="annotate">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+              <span>Poner nota</span>
+            </button>
+          </div>
+
+          <div class="rv-seg" role="group" aria-label="Tamaño de pantalla">
+            <button type="button" class="rv-seg-btn is-active" data-device="desktop">Escritorio</button>
+            <button type="button" class="rv-seg-btn" data-device="mobile">Móvil</button>
+          </div>
+        </div>
+
+        <div class="rv-bar-group rv-bar-right">
+          <label class="rv-author-wrap">
+            <span class="sr-only">Tu nombre</span>
+            <input
+              type="text"
+              class="rv-author-input"
+              data-author-input
+              maxlength="40"
+              placeholder="Tu nombre (ej. Bettsy)"
+              value="Bettsy"
+            />
+          </label>
+          <button type="button" class="rv-icon-btn" data-refresh-btn title="Actualizar notas">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace A: Page Wrapper with Live Iframe + Pin Layer + Sidebar -->
+      <section class="rv-workspace-page" data-workspace-page>
+        <div class="rv-stage-wrap">
+          <div class="rv-frame-shell" data-frame-shell>
+            <iframe
+              class="rv-iframe"
+              data-preview-iframe
+              title="Vista previa de la invitación"
+              src="{{base}}v1/"
+            ></iframe>
+
+            <div class="rv-pin-layer" data-pin-layer></div>
+
+            <div class="rv-drop-overlay" data-drop-overlay hidden>
+              <span class="rv-drop-hint">Haz clic en cualquier frase, foto o botón para dejar tu nota</span>
+            </div>
+
+            <form class="rv-popover" data-pin-composer hidden>
+              <div class="rv-popover-head">
+                <strong>Nueva anotación</strong>
+                <button type="button" class="rv-close-sm" data-composer-cancel aria-label="Cancelar nota">×</button>
+              </div>
+              <div class="rv-cat-row" role="group" aria-label="Tipo de nota">
+                <button type="button" class="rv-cat-chip" data-cat="bien">Bien</button>
+                <button type="button" class="rv-cat-chip is-selected" data-cat="cambiar">Cambiar</button>
+                <button type="button" class="rv-cat-chip" data-cat="quitar">Quitar</button>
+                <button type="button" class="rv-cat-chip" data-cat="idea">Idea</button>
+              </div>
+              <textarea
+                class="rv-textarea"
+                data-composer-text
+                rows="3"
+                maxlength="600"
+                placeholder="Ej. Me encanta esta foto / Cambiar esta frase por..."
+                required
+              ></textarea>
+              <div class="rv-popover-actions">
+                <button type="button" class="rv-btn-ghost" data-composer-cancel>Cancelar</button>
+                <button type="submit" class="rv-btn-primary">Guardar nota</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <aside class="rv-sidebar" aria-label="Lista de anotaciones">
+          <div class="rv-sidebar-head">
+            <div>
+              <h1 class="rv-sidebar-title" data-sidebar-title>Notas en V1 Noir</h1>
+              <p class="rv-sidebar-sub" data-sync-status>Guardado compartido activo</p>
+            </div>
+            <button type="button" class="rv-btn-primary rv-btn-sm" data-quick-add-btn>+ Nota</button>
+          </div>
+
+          <div class="rv-filter-row" role="group" aria-label="Filtrar por categoría">
+            <button type="button" class="rv-filter-btn is-active" data-filter="all">Todas</button>
+            <button type="button" class="rv-filter-btn" data-filter="bien">Bien</button>
+            <button type="button" class="rv-filter-btn" data-filter="cambiar">Cambiar</button>
+            <button type="button" class="rv-filter-btn" data-filter="quitar">Quitar</button>
+            <button type="button" class="rv-filter-btn" data-filter="idea">Idea</button>
+          </div>
+
+          <div class="rv-notes-list" data-notes-list></div>
+        </aside>
+      </section>
+
+      <!-- Workspace B: Miro-Style Draggable Canvas Board -->
+      <section class="rv-workspace-board" data-workspace-board hidden>
+        <div class="rv-board-bar">
+          <form class="rv-board-form" data-board-form>
+            <select class="rv-select" data-board-cat aria-label="Categoría de nota">
+              <option value="bien">Bien · Me encanta</option>
+              <option value="cambiar" selected>Cambiar · Frase o foto</option>
+              <option value="quitar">Quitar · Eliminar o corregir</option>
+              <option value="idea">Idea · Sugerencia nueva</option>
+            </select>
+            <input
+              type="text"
+              class="rv-board-input"
+              data-board-text
+              maxlength="600"
+              placeholder="Escribe un post-it rápido (frase, foto, detalle)..."
+              required
+            />
+            <button type="submit" class="rv-btn-primary">Agregar post-it</button>
+          </form>
+          <p class="rv-board-tip">Arrastra las tarjetas desde su barra superior o usa las flechas del teclado para organizarlas.</p>
+        </div>
+
+        <div class="rv-canvas-scroll">
+          <div class="rv-canvas" data-miro-canvas>
+            <div class="rv-lane rv-lane-bien"><span>Está súper bien</span></div>
+            <div class="rv-lane rv-lane-cambiar"><span>Cambiar frase o foto</span></div>
+            <div class="rv-lane rv-lane-quitar"><span>Quitar o corregir</span></div>
+            <div class="rv-lane rv-lane-idea"><span>Ideas nuevas</span></div>
+            <div class="rv-sticky-layer" data-sticky-layer></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="sr-only" aria-live="polite" data-live-announcer></div>
+    </div>
+
+    <script type="module" src="/src/review/main.ts"></script>
+  </body>
+</html>

@@ -11,6 +11,7 @@ web/dist/
 web/playwright-report/
 web/test-results/
 server/bin/
+data/
 
 # OS & editor junk
 .DS_Store

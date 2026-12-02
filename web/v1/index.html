@@ -160,29 +160,35 @@
                 ></iframe>
               </div>
 
-              <div class="noir-aside-actions">
+              <div class="noir-aside-actions" data-invite-actions>
                 <a
                   class="noir-btn noir-btn-primary"
+                  data-gcal-link
+                  href="https://calendar.google.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="17" rx="2" />
+                    <path d="M8 2v4M16 2v4M3 10h18" />
+                  </svg>
+                  <span>Agendar en Google Calendar</span>
+                </a>
+                <a
+                  class="noir-btn noir-btn-ghost"
                   href="{{event.mapsUrl}}"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Abrir en Google Maps
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                  <span>Abrir en Google Maps</span>
                 </a>
-                <div class="noir-cal-row">
-                  <button type="button" class="noir-btn noir-btn-ghost" data-download-ics>
-                    Guardar .ics
-                  </button>
-                  <a
-                    class="noir-btn noir-btn-ghost"
-                    data-gcal-link
-                    href="https://calendar.google.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Google Calendar
-                  </a>
-                </div>
+                <button type="button" class="noir-ics-link" data-download-ics>
+                  Descargar archivo .ics (Apple / Outlook)
+                </button>
               </div>
             </div>
           </aside>
@@ -190,7 +196,7 @@
       </section>
 
       <!-- Redesigned Interactive Quiz -->
-      <section class="noir-section noir-quiz-section" id="quiz">
+      <section class="noir-section noir-quiz-section gallery-reveal" id="quiz">
         <div class="noir-section-head noir-section-head-center">
           <h2 class="noir-section-title">{{quiz.title}}</h2>
           <p class="noir-section-note">{{quiz.subtitle}}</p>
@@ -198,8 +204,8 @@
         <div data-quiz-root></div>
       </section>
 
-      <!-- RSVP WhatsApp -->
-      <section class="noir-section noir-rsvp-section" id="confirmar">
+      <!-- Redesigned RSVP WhatsApp -->
+      <section class="noir-section noir-rsvp-section gallery-reveal" id="confirmar">
         <div class="noir-rsvp-grid" data-rsvp-root>
           <div class="noir-rsvp-intro">
             <h2 class="noir-section-title">Confirma tu asistencia</h2>
@@ -213,36 +219,60 @@
 
           <form class="rsvp-form" data-rsvp-form novalidate>
             <div class="rsvp-field">
-              <label for="v1-rsvp-name">Tu nombre</label>
-              <input
-                id="v1-rsvp-name"
-                class="rsvp-input"
-                type="text"
-                name="nombre"
-                autocomplete="name"
-                maxlength="80"
-                placeholder="Ej. Andrea Mendoza"
-                required
-                data-rsvp-name
-              />
+              <label class="rsvp-field-label" for="v1-rsvp-name">Tu nombre</label>
+              <div class="rsvp-input-shell">
+                <svg class="rsvp-input-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20a8 8 0 0 1 16 0" />
+                </svg>
+                <input
+                  id="v1-rsvp-name"
+                  class="rsvp-input"
+                  type="text"
+                  name="nombre"
+                  autocomplete="name"
+                  maxlength="80"
+                  placeholder="Ej. Andrea Mendoza"
+                  required
+                  data-rsvp-name
+                />
+              </div>
             </div>
 
             <fieldset class="rsvp-companion">
-              <legend>¿Vas con acompañante?</legend>
-              <div class="rsvp-radio-row">
-                <label class="rsvp-radio">
+              <legend>¿Cómo asistes?</legend>
+              <div class="rsvp-segmented">
+                <label class="rsvp-seg-option">
                   <input type="radio" name="acompanante" value="no" checked data-rsvp-companion />
-                  <span>Voy por mi cuenta</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M5 20a7 7 0 0 1 14 0" />
+                  </svg>
+                  <span>Por mi cuenta</span>
                 </label>
-                <label class="rsvp-radio">
+                <label class="rsvp-seg-option">
                   <input type="radio" name="acompanante" value="si" data-rsvp-companion />
-                  <span>Voy con acompañante</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3.5" />
+                    <path d="M3 20a6 6 0 0 1 12 0" />
+                    <circle cx="17" cy="9" r="2.8" />
+                    <path d="M16 14a5 5 0 0 1 5 6" />
+                  </svg>
+                  <span>Con acompañante</span>
                 </label>
               </div>
             </fieldset>
 
-            <div class="rsvp-preview-box">
-              <span class="rsvp-preview-label">Mensaje de WhatsApp</span>
+            <div class="rsvp-bubble">
+              <div class="rsvp-bubble-head">
+                <span class="rsvp-bubble-badge">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z" />
+                  </svg>
+                  <span>Mensaje listo para WhatsApp</span>
+                </span>
+                <span>+593 90 000 0000</span>
+              </div>
               <p class="rsvp-preview-text" data-rsvp-preview></p>
             </div>
 
@@ -252,7 +282,7 @@
               <a
                 class="noir-btn noir-btn-primary noir-btn-wide"
                 data-rsvp-link
-                href="https://wa.me/{{rsvp.whatsapp}}"
+                href="https://api.whatsapp.com/send/?phone={{rsvp.whatsapp}}"
                 target="_blank"
                 rel="noopener noreferrer"
               >

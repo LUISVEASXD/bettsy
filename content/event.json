@@ -15,7 +15,7 @@
   "rsvp": {
     "whatsapp": "593900000000",
     "placeholder": false,
-    "messageTemplate": "¡Hola Bettsy! 🎉 Soy {nombre} y confirmo mi asistencia a tu cumple este sábado 5 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}"
+    "messageTemplate": "¡Hola Bettsy! Soy {nombre} y confirmo mi asistencia a tu cumple este sábado 5 de diciembre a las 8:00 p. m. en Santa Birra.{acompanante}{quiz}"
   },
   "article": {
     "headline": "Bettsy celebra un año más este sábado en Santa Birra",

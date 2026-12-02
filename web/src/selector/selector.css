@@ -297,11 +297,39 @@
 }
 
 .sel-footer {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
   text-align: center;
   padding-top: 1.4rem;
   border-top: 1px solid var(--rule);
   color: var(--ink-muted);
   font-size: 0.85rem;
+}
+
+.sel-footer p {
+  margin: 0;
+}
+
+.sel-review-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.62rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 195, 173, 0.35);
+  background: rgba(227, 195, 173, 0.08);
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.sel-review-link:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
 }
 
 @media (min-width: 900px) {

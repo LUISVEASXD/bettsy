@@ -1,6 +1,7 @@
 .git
 .github
 img/
+data/
 tools/
 scripts/
 web/node_modules

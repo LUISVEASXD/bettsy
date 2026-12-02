@@ -10,13 +10,23 @@
   --accent-soft: rgba(110, 27, 39, 0.1);
   --rule: rgba(27, 20, 19, 0.15);
   --selection-bg: rgba(110, 27, 39, 0.22);
+  --progress-accent: #b51f35;
+  --progress-glow: rgba(181, 31, 53, 0.4);
 
-  --quiz-bg: #efe8df;
-  --quiz-choice-bg: #f9f5f0;
-  --quiz-track: rgba(27, 20, 19, 0.14);
+  --quiz-bg: #faf6f1;
+  --quiz-choice-bg: #ffffff;
+  --quiz-track: rgba(27, 20, 19, 0.12);
   --quiz-cta-ink: #f6f1eb;
-  --quiz-radius: 12px;
-  --rsvp-input-bg: #faf7f3;
+  --quiz-radius: 16px;
+
+  --rsvp-radius: 12px;
+  --rsvp-seg-radius: 999px;
+  --rsvp-border: rgba(27, 20, 19, 0.16);
+  --rsvp-input-bg: #ffffff;
+  --rsvp-seg-track: #efe7de;
+  --rsvp-seg-active-bg: #6e1b27;
+  --rsvp-seg-active-ink: #f6f1eb;
+  --rsvp-bubble-bg: #f3ece3;
 
   --lightbox-bg: #181012;
   --lightbox-ink: #f5ede6;
@@ -357,7 +367,23 @@
 .mag-pass-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.65rem;
+}
+
+.mag-ics-link {
+  background: transparent;
+  border: 0;
+  padding: 0.45rem 0.55rem;
+  color: #cbbab0;
+  font-size: 0.84rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.mag-ics-link:hover {
+  color: #e3c3ad;
 }
 
 /* Editorial Sections */
@@ -436,28 +462,92 @@
   color: var(--ink-muted);
 }
 
-/* RSVP Coupon Box */
-.mag-rsvp-box {
-  max-width: 760px;
+/* V3 Two-Column Editorial VIP Ticket RSVP */
+.mag-ticket {
+  max-width: 960px;
   margin: 0 auto;
-  padding: clamp(1.5rem, 3.5vw, 2.6rem);
+  border-radius: 18px;
+  overflow: hidden;
   border: 1px solid var(--rule);
-  border-radius: 14px;
-  background: var(--surface);
+  box-shadow: 0 22px 54px rgba(27, 20, 19, 0.1);
   display: grid;
-  gap: 1.5rem;
+}
+
+.mag-ticket-stub {
+  background: linear-gradient(155deg, #281016 0%, #160c0e 100%);
+  color: #f5ece4;
+  padding: clamp(1.75rem, 3.5vw, 2.6rem);
+  display: grid;
+  align-content: space-between;
+  gap: 1.4rem;
+  border-bottom: 1px dashed rgba(227, 195, 173, 0.3);
+}
+
+.mag-ticket-kicker {
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e3c3ad;
+}
+
+.mag-ticket-date {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 6vw, 4.6rem);
+  line-height: 0.9;
+  color: #f5ece4;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.mag-ticket-date span {
+  font-size: 1.4rem;
+  letter-spacing: 0.12em;
+  color: #e3c3ad;
+}
+
+.mag-ticket-meta {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.mag-ticket-meta strong {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 400;
+  color: #f5ece4;
+}
+
+.mag-ticket-meta span {
+  font-size: 0.9rem;
+  color: #cbbab0;
+}
+
+.mag-ticket-sign {
+  margin: 0;
+  font-family: var(--font-script);
+  font-size: 2.8rem;
+  line-height: 0.85;
+  color: #c46a77;
+}
+
+.mag-ticket-body {
+  background: #faf6f1;
+  padding: clamp(1.6rem, 3.5vw, 2.6rem);
+  display: grid;
+  gap: 1.4rem;
 }
 
 .mag-rsvp-head {
-  text-align: center;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--rule);
+  display: grid;
+  gap: 0.35rem;
 }
 
-.mag-rsvp-meta {
-  margin: 0.45rem 0 0;
-  font-weight: 600;
-  color: var(--accent);
+.mag-rsvp-sub {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-muted);
 }
 
 /* Footer */
@@ -538,6 +628,15 @@
   .mag-spread-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.3rem;
+  }
+
+  .mag-ticket {
+    grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
+  }
+
+  .mag-ticket-stub {
+    border-bottom: 0;
+    border-inline-end: 1px dashed rgba(227, 195, 173, 0.3);
   }
 
   .mag-footer-inner {

@@ -110,27 +110,35 @@
               src="https://www.google.com/maps?q={{event.lat}},{{event.lng}}&z=17&output=embed"
             ></iframe>
 
-            <div class="mag-pass-actions">
+            <div class="mag-pass-actions" data-invite-actions>
               <a
                 class="mag-btn mag-btn-nude"
-                href="{{event.mapsUrl}}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Abrir en Google Maps
-              </a>
-              <button type="button" class="mag-btn mag-btn-pass-ghost" data-download-ics>
-                Guardar .ics
-              </button>
-              <a
-                class="mag-btn mag-btn-pass-ghost"
                 data-gcal-link
                 href="https://calendar.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Google Calendar
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="17" rx="2" />
+                  <path d="M8 2v4M16 2v4M3 10h18" />
+                </svg>
+                <span>Agendar en Google Calendar</span>
               </a>
+              <a
+                class="mag-btn mag-btn-pass-ghost"
+                href="{{event.mapsUrl}}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
+                <span>Abrir en Google Maps</span>
+              </a>
+              <button type="button" class="mag-ics-link" data-download-ics>
+                Descargar .ics
+              </button>
             </div>
           </div>
         </div>
@@ -175,7 +183,7 @@
       </section>
 
       <!-- Interactive Quiz -->
-      <section class="mag-section mag-quiz-section" id="quiz">
+      <section class="mag-section mag-quiz-section gallery-reveal" id="quiz">
         <div class="mag-section-head mag-section-head-center">
           <h2 class="mag-section-title">{{quiz.title}}</h2>
           <p class="mag-section-sub">{{quiz.subtitle}}</p>
@@ -183,68 +191,102 @@
         <div data-quiz-root></div>
       </section>
 
-      <!-- WhatsApp Confirmation -->
-      <section class="mag-section" id="confirmar">
-        <div class="mag-rsvp-box" data-rsvp-root>
-          <div class="mag-rsvp-head">
-            <h2 class="mag-section-title">Confirma por WhatsApp</h2>
-            <p class="mag-rsvp-meta">
-              {{event.venue}} · {{event.dateLabel}} · {{event.timeLabel}}
-            </p>
+      <!-- Redesigned Two-Column VIP Ticket RSVP in V3 -->
+      <section class="mag-section gallery-reveal" id="confirmar">
+        <div class="mag-ticket" data-rsvp-root>
+          <div class="mag-ticket-stub">
+            <span class="mag-ticket-kicker">Pase oficial</span>
+            <p class="mag-ticket-date">05<span>DIC</span></p>
+            <div class="mag-ticket-meta">
+              <strong>{{event.venue}}</strong>
+              <span>{{event.timeLabel}} · {{event.city}}</span>
+            </div>
+            <p class="mag-ticket-sign" aria-hidden="true">{{name}}</p>
           </div>
 
-          <form class="rsvp-form" data-rsvp-form novalidate>
-            <div class="rsvp-field">
-              <label for="v3-rsvp-name">Tu nombre</label>
-              <input
-                id="v3-rsvp-name"
-                class="rsvp-input"
-                type="text"
-                name="nombre"
-                autocomplete="name"
-                maxlength="80"
-                placeholder="Ej. Valeria Castro"
-                required
-                data-rsvp-name
-              />
+          <div class="mag-ticket-body">
+            <div class="mag-rsvp-head">
+              <h2 class="mag-section-title">Confirma tu asistencia</h2>
+              <p class="mag-rsvp-sub">Envía tu confirmación en un toque al WhatsApp de {{name}}.</p>
             </div>
 
-            <fieldset class="rsvp-companion">
-              <legend>¿Vas con acompañante?</legend>
-              <div class="rsvp-radio-row">
-                <label class="rsvp-radio">
-                  <input type="radio" name="acompanante" value="no" checked data-rsvp-companion />
-                  <span>Voy por mi cuenta</span>
-                </label>
-                <label class="rsvp-radio">
-                  <input type="radio" name="acompanante" value="si" data-rsvp-companion />
-                  <span>Voy con acompañante</span>
-                </label>
+            <form class="rsvp-form" data-rsvp-form novalidate>
+              <div class="rsvp-field">
+                <label class="rsvp-field-label" for="v3-rsvp-name">Tu nombre</label>
+                <div class="rsvp-input-shell">
+                  <svg class="rsvp-input-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20a8 8 0 0 1 16 0" />
+                  </svg>
+                  <input
+                    id="v3-rsvp-name"
+                    class="rsvp-input"
+                    type="text"
+                    name="nombre"
+                    autocomplete="name"
+                    maxlength="80"
+                    placeholder="Ej. Valeria Castro"
+                    required
+                    data-rsvp-name
+                  />
+                </div>
               </div>
-            </fieldset>
 
-            <div class="rsvp-preview-box">
-              <span class="rsvp-preview-label">Mensaje listo para WhatsApp</span>
-              <p class="rsvp-preview-text" data-rsvp-preview></p>
-            </div>
+              <fieldset class="rsvp-companion">
+                <legend>¿Cómo asistes?</legend>
+                <div class="rsvp-segmented">
+                  <label class="rsvp-seg-option">
+                    <input type="radio" name="acompanante" value="no" checked data-rsvp-companion />
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M5 20a7 7 0 0 1 14 0" />
+                    </svg>
+                    <span>Por mi cuenta</span>
+                  </label>
+                  <label class="rsvp-seg-option">
+                    <input type="radio" name="acompanante" value="si" data-rsvp-companion />
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <circle cx="9" cy="8" r="3.5" />
+                      <path d="M3 20a6 6 0 0 1 12 0" />
+                      <circle cx="17" cy="9" r="2.8" />
+                      <path d="M16 14a5 5 0 0 1 5 6" />
+                    </svg>
+                    <span>Con acompañante</span>
+                  </label>
+                </div>
+              </fieldset>
 
-            <p class="rsvp-error" role="alert" data-rsvp-error hidden></p>
+              <div class="rsvp-bubble">
+                <div class="rsvp-bubble-head">
+                  <span class="rsvp-bubble-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z" />
+                    </svg>
+                    <span>Mensaje listo para WhatsApp</span>
+                  </span>
+                  <span>+593 90 000 0000</span>
+                </div>
+                <p class="rsvp-preview-text" data-rsvp-preview></p>
+              </div>
 
-            <div>
-              <a
-                class="mag-btn mag-btn-solid mag-btn-wide"
-                data-rsvp-link
-                href="https://wa.me/{{rsvp.whatsapp}}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z" />
-                </svg>
-                <span>Enviar confirmación a {{name}}</span>
-              </a>
-            </div>
-          </form>
+              <p class="rsvp-error" role="alert" data-rsvp-error hidden></p>
+
+              <div>
+                <a
+                  class="mag-btn mag-btn-solid mag-btn-wide"
+                  data-rsvp-link
+                  href="https://api.whatsapp.com/send/?phone={{rsvp.whatsapp}}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z" />
+                  </svg>
+                  <span>Enviar confirmación a {{name}}</span>
+                </a>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
     </main>

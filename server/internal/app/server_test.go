@@ -21,6 +21,7 @@ func setupTestHandler(t *testing.T) http.Handler {
 		"v1/index.html":     "<!doctype html><html><body>V1 Noir</body></html>",
 		"v2/index.html":     "<!doctype html><html><body>V2 Bordeaux</body></html>",
 		"v3/index.html":     "<!doctype html><html><body>V3 Revista</body></html>",
+		"review/index.html": "<!doctype html><html><body>Review Studio</body></html>",
 		"assets/app-123.js": "console.log('bettsy');",
 		"img/test-640.webp": "RIFFFAKEWEBP",
 	}
@@ -51,6 +52,7 @@ func setupTestHandler(t *testing.T) http.Handler {
 	h, err := NewHandler(Config{
 		StaticDir:   dir,
 		ContentFile: contentPath,
+		DataFile:    filepath.Join(dir, "data", "annotations.json"),
 	})
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
@@ -169,7 +171,7 @@ func TestGzipCompression(t *testing.T) {
 func TestVersionRedirectsAndNotFound(t *testing.T) {
 	h := setupTestHandler(t)
 
-	for _, p := range []string{"/v1", "/v2", "/v3"} {
+	for _, p := range []string{"/v1", "/v2", "/v3", "/review"} {
 		req := httptest.NewRequest(http.MethodGet, p, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -186,5 +188,61 @@ func TestVersionRedirectsAndNotFound(t *testing.T) {
 	h.ServeHTTP(rec404, req404)
 	if rec404.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", rec404.Code)
+	}
+}
+
+func TestAnnotationsCRUD(t *testing.T) {
+	h := setupTestHandler(t)
+
+	// POST create
+	createBody := `{"page":"v2","category":"cambiar","author":"Bettsy","text":"Cambiar esta frase","xPct":42.5,"yRatio":0.25}`
+	postReq := httptest.NewRequest(http.MethodPost, "/api/annotations", strings.NewReader(createBody))
+	postRec := httptest.NewRecorder()
+	h.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", postRec.Code, postRec.Body.String())
+	}
+
+	var created Annotation
+	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal created: %v", err)
+	}
+	if created.ID == "" || created.Author != "Bettsy" || created.Category != "cambiar" {
+		t.Fatalf("unexpected created annotation: %+v", created)
+	}
+
+	// GET list
+	getReq := httptest.NewRequest(http.MethodGet, "/api/annotations", nil)
+	getRec := httptest.NewRecorder()
+	h.ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", getRec.Code)
+	}
+	if !strings.Contains(getRec.Body.String(), created.ID) {
+		t.Fatalf("expected created id in list: %s", getRec.Body.String())
+	}
+
+	// PATCH resolve + move board coords
+	patchBody := `{"resolved":true,"boardX":320,"boardY":180,"category":"bien"}`
+	patchReq := httptest.NewRequest(http.MethodPatch, "/api/annotations/"+created.ID, strings.NewReader(patchBody))
+	patchRec := httptest.NewRecorder()
+	h.ServeHTTP(patchRec, patchReq)
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on PATCH, got %d: %s", patchRec.Code, patchRec.Body.String())
+	}
+	var updated Annotation
+	if err := json.Unmarshal(patchRec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("unmarshal updated: %v", err)
+	}
+	if !updated.Resolved || updated.BoardX != 320 || updated.Category != "bien" {
+		t.Fatalf("unexpected updated annotation: %+v", updated)
+	}
+
+	// DELETE
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/annotations/"+created.ID, nil)
+	delRec := httptest.NewRecorder()
+	h.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on DELETE, got %d", delRec.Code)
 	}
 }

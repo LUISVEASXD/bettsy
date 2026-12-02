@@ -3,12 +3,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        SITE_URL: "${SITE_URL:-https://ejemplo.dominio.ec}"
     image: bettsy:latest
     container_name: bettsy-web
     ports:
       - "${PORT:-8080}:8080"
     environment:
       PORT: "8080"
+      DATA_FILE: "/srv/data/annotations.json"
+    volumes:
+      - "./data:/srv/data"
     restart: unless-stopped
     healthcheck:
       test: ["/srv/bettsy-server", "-healthcheck"]

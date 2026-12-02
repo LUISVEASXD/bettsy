@@ -14,7 +14,16 @@
   --accent-soft: rgba(227, 195, 173, 0.14);
   --rule: rgba(227, 195, 173, 0.17);
   --selection-bg: rgba(110, 27, 39, 0.65);
+  --progress-accent: #e3c3ad;
+  --progress-glow: rgba(227, 195, 173, 0.5);
   --quiz-radius: 14px;
+  --rsvp-radius: 14px;
+  --rsvp-seg-radius: 999px;
+  --rsvp-input-bg: rgba(20, 11, 13, 0.72);
+  --rsvp-seg-track: rgba(20, 11, 13, 0.78);
+  --rsvp-seg-active-bg: #e3c3ad;
+  --rsvp-seg-active-ink: #140b0d;
+  --rsvp-bubble-bg: rgba(20, 11, 13, 0.64);
 
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-script: 'Mrs Saint Delafield', cursive;
@@ -439,8 +448,27 @@
   filter: sepia(0.28) hue-rotate(310deg) brightness(0.84) contrast(1.06);
 }
 
-.bx-map-cta-row {
-  margin-top: 0.85rem;
+.bx-invite-actions {
+  margin-top: 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.bx-ics-link {
+  background: transparent;
+  border: 0;
+  padding: 0.45rem 0.5rem;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.bx-ics-link:hover {
+  color: var(--nude);
 }
 
 /* Postales 4-photo strip */

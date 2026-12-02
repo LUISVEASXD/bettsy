@@ -202,7 +202,9 @@ export function htmlContentPlugin(): Plugin {
             ? 'Edición Bordeaux'
             : ctx.filename.includes('/v3/')
               ? 'Edición Revista'
-              : 'Invitación de cumpleaños';
+              : ctx.filename.includes('/review/')
+                ? 'Estudio de Revisión'
+                : 'Invitación de cumpleaños';
         const ogTitle = `${event.name} · ${pageVariant} — ${event.event.dateLabel} en ${event.event.venue}`;
         const ogDesc = `${event.article.dek} ${event.event.dateLabel}, ${event.event.timeLabel}, ${event.event.venue} (${event.event.city}).`;
 

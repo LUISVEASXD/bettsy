@@ -7,3 +7,9 @@ import '@fontsource/pinyon-script/400.css';
 
 import '../shared/base.css';
 import './selector.css';
+
+import { mountReadingProgress } from '../shared/progress';
+import { mountReveal } from '../shared/reveal';
+
+mountReveal();
+mountReadingProgress();

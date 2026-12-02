@@ -11,7 +11,16 @@
   --accent-soft: rgba(201, 169, 110, 0.14);
   --rule: rgba(242, 237, 230, 0.14);
   --selection-bg: rgba(201, 169, 110, 0.34);
+  --progress-accent: #c9a96e;
+  --progress-glow: rgba(201, 169, 110, 0.45);
   --quiz-radius: 6px;
+  --rsvp-radius: 4px;
+  --rsvp-seg-radius: 4px;
+  --rsvp-input-bg: #0f0e0d;
+  --rsvp-seg-track: #0f0e0d;
+  --rsvp-seg-active-bg: #f2ede6;
+  --rsvp-seg-active-ink: #0b0b0b;
+  --rsvp-bubble-bg: #0f0e0d;
 
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-script: 'Pinyon Script', cursive;
@@ -479,10 +488,21 @@
   gap: 0.65rem;
 }
 
-.noir-cal-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+.noir-ics-link {
+  background: transparent;
+  border: 0;
+  padding: 0.35rem 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  justify-self: center;
+  transition: color 160ms ease;
+}
+
+.noir-ics-link:hover {
+  color: var(--accent);
 }
 
 /* Sections */

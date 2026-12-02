@@ -18,6 +18,7 @@ import (
 type Config struct {
 	StaticDir   string
 	ContentFile string
+	DataFile    string
 	Logger      *log.Logger
 }
 
@@ -26,10 +27,11 @@ const cspHeader = "default-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"script-src 'self'; " +
 	"font-src 'self' data:; " +
-	"frame-src https://www.google.com https://maps.google.com; " +
+	"frame-src 'self' https://www.google.com https://maps.google.com; " +
+	"frame-ancestors 'self'; " +
 	"connect-src 'self'; " +
 	"base-uri 'self'; " +
-	"form-action 'self' https://wa.me"
+	"form-action 'self' https://wa.me https://api.whatsapp.com"
 
 // NewHandler creates the configured HTTP handler serving the API and static files.
 func NewHandler(cfg Config) (http.Handler, error) {
@@ -40,6 +42,10 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		return nil, fmt.Errorf("ContentFile is required")
 	}
 	eventBytes, err := loadSanitizedEvent(cfg.ContentFile)
+	if err != nil {
+		return nil, err
+	}
+	annotations, err := NewAnnotationStore(cfg.DataFile)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +74,8 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		_, _ = w.Write(eventBytes)
 	})
 
+	registerAnnotationRoutes(mux, annotations)
+
 	mux.HandleFunc("/v1", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v1/", http.StatusMovedPermanently)
 	})
@@ -76,6 +84,9 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	})
 	mux.HandleFunc("/v3", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v3/", http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("/review", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/review/", http.StatusMovedPermanently)
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

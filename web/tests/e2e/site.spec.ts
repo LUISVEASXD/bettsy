@@ -1,7 +1,84 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/', '/v1/', '/v2/', '/v3/'];
+const PAGES = ['/', '/v1/', '/v2/', '/v3/', '/review/'];
+
+async function mockExternalAndApi(page: Page): Promise<void> {
+  await page.route('https://www.google.com/maps**', (routeReq) =>
+    routeReq.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><body style="margin:0;background:#1a1a1a;color:#ccc;font:12px sans-serif;display:grid;place-items:center;height:100vh">Mapa Santa Birra</body></html>',
+    }),
+  );
+
+  // When running against Vite static preview (no Go server), provide an in-memory /api/annotations mock
+  if (!process.env.E2E_BASE_URL) {
+    const items: Array<Record<string, unknown>> = [];
+    let seq = 1;
+    await page.route('**/api/annotations**', async (routeReq) => {
+      const method = routeReq.request().method();
+      const url = new URL(routeReq.request().url());
+      if (method === 'GET') {
+        await routeReq.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items }),
+        });
+        return;
+      }
+      if (method === 'POST') {
+        const body = routeReq.request().postDataJSON() as Record<string, unknown>;
+        const cat = String(body.category ?? 'cambiar');
+        const colMap: Record<string, number> = { bien: 0, cambiar: 1, quitar: 2, idea: 3 };
+        const sameCol = items.filter((it) => it.category === cat).length;
+        const created = {
+          id: `mock-${seq++}`,
+          page: body.page ?? 'v1',
+          category: cat,
+          author: body.author ?? 'Bettsy',
+          text: body.text ?? '',
+          xPct: body.xPct ?? 50,
+          yRatio: body.yRatio ?? 0.2,
+          boardX: 24 + (colMap[cat] ?? 1) * 285,
+          boardY: 74 + sameCol * 215,
+          resolved: false,
+          createdAt: new Date().toISOString(),
+        };
+        items.push(created);
+        await routeReq.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(created),
+        });
+        return;
+      }
+      const id = url.pathname.split('/').pop() ?? '';
+      if (method === 'PATCH') {
+        const patch = routeReq.request().postDataJSON() as Record<string, unknown>;
+        const found = items.find((item) => item.id === id);
+        if (!found) {
+          await routeReq.fulfill({ status: 404, body: '{}' });
+          return;
+        }
+        Object.assign(found, patch);
+        await routeReq.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(found),
+        });
+        return;
+      }
+      if (method === 'DELETE') {
+        const idx = items.findIndex((item) => item.id === id);
+        if (idx >= 0) items.splice(idx, 1);
+        await routeReq.fulfill({ status: 204, body: '' });
+        return;
+      }
+      await routeReq.continue();
+    });
+  }
+}
 
 for (const route of PAGES) {
   test(`page ${route} loads without console errors, broken images, or removed sections`, async ({
@@ -17,13 +94,7 @@ for (const route of PAGES) {
       errors.push(err.message);
     });
 
-    await page.route('https://www.google.com/maps**', (routeReq) =>
-      routeReq.fulfill({
-        status: 200,
-        contentType: 'text/html',
-        body: '<html><body style="margin:0;background:#1a1a1a;color:#ccc;font:12px sans-serif;display:grid;place-items:center;height:100vh">Mapa Santa Birra</body></html>',
-      }),
-    );
+    await mockExternalAndApi(page);
 
     const response = await page.goto(route, { waitUntil: 'networkidle' });
     expect(response?.ok()).toBe(true);
@@ -65,9 +136,7 @@ for (const route of PAGES) {
 
   test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.route('https://www.google.com/maps**', (routeReq) =>
-      routeReq.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' }),
-    );
+    await mockExternalAndApi(page);
 
     await page.goto(route, { waitUntil: 'networkidle' });
     const overflow = await page.evaluate(() => ({
@@ -80,14 +149,24 @@ for (const route of PAGES) {
 }
 
 for (const edition of ['/v1/', '/v2/', '/v3/']) {
-  test(`interactive flows (step quiz, real WhatsApp RSVP, .ics, lightbox) on ${edition}`, async ({
+  test(`interactive flows (order, step quiz, clean WhatsApp RSVP, .ics, lightbox) on ${edition}`, async ({
     page,
   }) => {
-    await page.route('https://www.google.com/maps**', (routeReq) =>
-      routeReq.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' }),
-    );
+    await mockExternalAndApi(page);
 
     await page.goto(edition, { waitUntil: 'networkidle' });
+
+    // 0) Invitation action order: 1st Google Calendar, 2nd Google Maps
+    const actionLinks = page.locator('[data-invite-actions] a');
+    await expect(actionLinks).toHaveCount(2);
+    await expect(actionLinks.nth(0)).toHaveAttribute('data-gcal-link', '');
+    const firstHref = await actionLinks.nth(0).getAttribute('href');
+    const secondHref = await actionLinks.nth(1).getAttribute('href');
+    expect(firstHref).toContain('calendar.google.com/calendar/render');
+    expect(secondHref).toContain('https://maps.app.goo.gl/');
+
+    // Reading progress indicator exists on all editions
+    await expect(page.locator('.reading-progress')).toHaveCount(1);
 
     // 1) Interactive Quiz Deck: answer all 5 questions (nombre:1, playa:1 Salinas, fecha:1, lugar:2, color:2)
     const rightChoices = [
@@ -108,17 +187,21 @@ for (const edition of ['/v1/', '/v2/', '/v3/']) {
 
     await expect(page.locator('[data-quiz-score]')).toHaveText('5/5', { timeout: 5000 });
 
-    // 2) RSVP WhatsApp link uses real number 593900000000 + name + companion + 5/5 score
+    // 2) RSVP WhatsApp link uses direct api.whatsapp.com URL without broken surrogate/emoji
     await page.locator('[data-rsvp-name]').fill('Camila Torres');
-    await page.locator('[data-rsvp-companion][value="si"]').check();
+    await page.locator('label.rsvp-seg-option', { hasText: 'Con acompañante' }).click();
 
     const waHref = await page.locator('[data-rsvp-link]').getAttribute('href');
     expect(waHref).toBeTruthy();
-    expect(waHref!.startsWith('https://wa.me/593900000000?text=')).toBe(true);
+    expect(waHref!.startsWith('https://api.whatsapp.com/send/?phone=593900000000&text=')).toBe(
+      true,
+    );
     const decoded = decodeURIComponent(waHref!.split('text=')[1]);
     expect(decoded).toContain('Camila Torres');
     expect(decoded).toContain('acompañante');
     expect(decoded).toContain('5/5');
+    expect(decoded).not.toContain('\uFFFD');
+    expect(decoded).not.toContain('🎉');
 
     // 3) Calendar .ics download
     const downloadPromise = page.waitForEvent('download');
@@ -140,3 +223,36 @@ for (const edition of ['/v1/', '/v2/', '/v3/']) {
     await expect(dialog).toBeHidden();
   });
 }
+
+test('review wrapper and Miro board create, inspect, and delete notes cleanly', async ({ page }) => {
+  await mockExternalAndApi(page);
+  await page.goto('/review/', { waitUntil: 'networkidle' });
+
+  // Switch to annotate tool and click drop overlay to open composer
+  await page.locator('[data-tool="annotate"]').click();
+  await expect(page.locator('[data-drop-overlay]')).toBeVisible();
+  await page.locator('[data-drop-overlay]').click({ position: { x: 240, y: 200 } });
+
+  await expect(page.locator('[data-pin-composer]')).toBeVisible();
+  await page.locator('[data-composer-text]').fill('Probar cambio de frase en portada');
+  await page.locator('[data-pin-composer] button[type="submit"]').click();
+
+  // Verify note appears in sidebar and pin is rendered
+  await expect(page.locator('[data-notes-list]')).toContainText('Probar cambio de frase en portada');
+  await expect(page.locator('[data-pin-layer] .rv-pin')).toHaveCount(1);
+
+  // Switch to Miro board tab and verify sticky note + add a free sticky
+  await page.locator('[data-view-target="board"]').click();
+  await expect(page.locator('[data-workspace-board]')).toBeVisible();
+  await expect(page.locator('[data-sticky-layer] .rv-sticky')).toHaveCount(1);
+
+  await page.locator('[data-board-text]').fill('Agregar canción favorita al cierre');
+  await page.locator('[data-board-form] button[type="submit"]').click();
+  await expect(page.locator('[data-sticky-layer] .rv-sticky')).toHaveCount(2);
+
+  // Delete both notes cleanly
+  await page.locator('[data-board-delete]').first().click();
+  await expect(page.locator('[data-sticky-layer] .rv-sticky')).toHaveCount(1);
+  await page.locator('[data-board-delete]').first().click();
+  await expect(page.locator('[data-sticky-layer] .rv-sticky')).toHaveCount(0);
+});
