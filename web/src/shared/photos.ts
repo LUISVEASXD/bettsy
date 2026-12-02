@@ -190,7 +190,7 @@ function wireAfterInteractionValidation(form: HTMLFormElement): { resetAll: () =
 
 export function mountGuestPhotos(
   root: HTMLElement | null,
-  lightbox: LightboxController | null,
+  _lightbox: LightboxController | null,
 ): void {
   if (!root) return;
 
@@ -223,7 +223,7 @@ export function mountGuestPhotos(
       <div class="upload-dialog-head">
         <div>
           <h3 id="upload-dialog-title" class="upload-dialog-title">Subir fotos con Bettsy</h3>
-          <p class="upload-dialog-sub">Elige una o varias fotos. Tu nombre y acceso quedan recordados en este navegador.</p>
+          <p class="upload-dialog-sub">Tu nombre y PIN quedan guardados en este navegador.</p>
         </div>
         <button type="button" class="lightbox-close" data-upload-close aria-label="Cerrar ventana de subida">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -347,13 +347,15 @@ export function mountGuestPhotos(
               class="sr-only"
               data-upload-files
             />
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" />
               <circle cx="8.5" cy="10" r="1.5" />
               <path d="M21 15l-4.5-4.5L9 18" />
             </svg>
-            <span class="upload-dropzone-title">Toca para elegir una o varias fotos</span>
-            <span class="upload-dropzone-meta">JPG, PNG o fotos del celular · Se optimizan automáticamente</span>
+            <span class="upload-dropzone-copy">
+              <span class="upload-dropzone-title">Elegir una o varias fotos</span>
+              <span class="upload-dropzone-meta">JPG, PNG o fotos del celular · Optimización automática</span>
+            </span>
           </label>
           <div class="upload-preview-grid" data-upload-previews hidden></div>
         </div>
@@ -686,9 +688,9 @@ export function mountGuestPhotos(
       if (photos.length === 0) {
         countEl.textContent = 'Álbum abierto para los recuerdos de la noche.';
       } else if (photos.length === 1) {
-        countEl.textContent = '1 foto compartida · Toca la foto para verla en grande.';
+        countEl.textContent = '1 tarjeta compartida · Tócala para voltearla y leer las palabras.';
       } else {
-        countEl.textContent = `${photos.length} fotos compartidas · Toca cualquier foto para leer su dedicatoria.`;
+        countEl.textContent = `${photos.length} tarjetas compartidas · Toca cualquiera para voltearla y leer las palabras.`;
       }
     }
 
@@ -772,6 +774,7 @@ export function mountGuestPhotos(
     track.setAttribute('aria-label', 'Fotografías con Bettsy');
 
     const slides: HTMLElement[] = [];
+    const flipCards: HTMLButtonElement[] = [];
 
     photos.forEach((photo, index) => {
       const slide = document.createElement('article');
@@ -783,17 +786,27 @@ export function mountGuestPhotos(
 
       const fullName = `${photo.firstName} ${photo.lastName}`.trim();
       const dateStr = formatPhotoDate(photo.uploadedAt);
-      const hasMessage = Boolean(photo.message && photo.message.trim().length > 0);
+      const cleanMessage = photo.message?.trim() ?? '';
+      const hasMessage = cleanMessage.length > 0;
 
-      const trigger = document.createElement('button');
-      trigger.type = 'button';
-      trigger.className = 'photo-trigger photos-card';
-      trigger.setAttribute(
+      const scene = document.createElement('div');
+      scene.className = 'photo-flip-scene';
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'photo-flip-card';
+      card.dataset.flipCard = '';
+      card.setAttribute('aria-pressed', 'false');
+      card.setAttribute(
         'aria-label',
         hasMessage
-          ? `Ampliar foto y leer palabras de ${fullName}`
-          : `Ampliar foto compartida por ${fullName}`,
+          ? `Voltear tarjeta de ${fullName} para leer las palabras`
+          : `Voltear tarjeta de ${fullName}`,
       );
+
+      // Front face: photograph + author + subtle flip hint
+      const front = document.createElement('span');
+      front.className = 'photo-flip-face photo-flip-front';
 
       const frame = document.createElement('span');
       frame.className = 'photos-card-frame';
@@ -808,14 +821,13 @@ export function mountGuestPhotos(
       if (photo.height) img.height = photo.height;
       frame.appendChild(img);
 
-      if (hasMessage) {
-        const badge = document.createElement('span');
-        badge.className = 'photos-card-note-pill';
-        badge.setAttribute('aria-hidden', 'true');
-        badge.innerHTML =
-          '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg><span>Palabras</span>';
-        frame.appendChild(badge);
-      }
+      const badge = document.createElement('span');
+      badge.className = 'photos-card-note-pill';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = hasMessage
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Palabras</span>'
+        : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Voltear</span>';
+      frame.appendChild(badge);
 
       const meta = document.createElement('span');
       meta.className = 'photos-card-meta';
@@ -831,22 +843,59 @@ export function mountGuestPhotos(
         meta.appendChild(timeEl);
       }
 
-      trigger.append(frame, meta);
-      trigger.addEventListener('click', () => {
-        lightbox?.openImage({
-          src: photo.url,
-          alt: `Foto con Bettsy compartida por ${fullName}`,
-          title: fullName,
-          message: photo.message,
-          caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
-          width: photo.width,
-          height: photo.height,
-        });
-      });
+      front.append(frame, meta);
 
-      slide.appendChild(trigger);
+      // Back face: editorial dedication card revealed on flip
+      const back = document.createElement('span');
+      back.className = 'photo-flip-face photo-flip-back';
+      back.dataset.flipBack = '';
+
+      const backTop = document.createElement('span');
+      backTop.className = 'flip-back-top';
+      backTop.innerHTML =
+        '<span>Para Bettsy</span><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>';
+
+      const backBody = document.createElement('span');
+      backBody.className = 'flip-back-body';
+      if (hasMessage) {
+        const quote = document.createElement('span');
+        quote.className = 'flip-back-quote';
+        quote.dataset.flipMessage = '';
+        quote.textContent = `“${cleanMessage}”`;
+        backBody.appendChild(quote);
+      } else {
+        const emptyMsg = document.createElement('span');
+        emptyMsg.className = 'flip-back-empty';
+        emptyMsg.dataset.flipMessage = '';
+        emptyMsg.textContent = `Recuerdo compartido por ${fullName}.`;
+        backBody.appendChild(emptyMsg);
+      }
+
+      const backFoot = document.createElement('span');
+      backFoot.className = 'flip-back-foot';
+      const backAuthor = document.createElement('span');
+      backAuthor.className = 'flip-back-author';
+      backAuthor.textContent = `— ${fullName}`;
+      backFoot.appendChild(backAuthor);
+      if (dateStr) {
+        const backDate = document.createElement('span');
+        backDate.className = 'flip-back-date';
+        backDate.textContent = dateStr;
+        backFoot.appendChild(backDate);
+      }
+      const backHint = document.createElement('span');
+      backHint.className = 'flip-back-hint';
+      backHint.textContent = 'Toca para volver a la foto';
+      backFoot.appendChild(backHint);
+
+      back.append(backTop, backBody, backFoot);
+
+      card.append(front, back);
+      scene.appendChild(card);
+      slide.appendChild(scene);
       track.appendChild(slide);
       slides.push(slide);
+      flipCards.push(card);
     });
 
     const liveStatus = document.createElement('p');
@@ -892,8 +941,22 @@ export function mountGuestPhotos(
     let rafId: number | null = null;
     let fallbackTimer: number | null = null;
     let autoplayTimer: number | null = null;
-    let userPaused = reducedMotion();
+    let userPaused = false;
     let interactionPaused = false;
+
+    const anyCardFlipped = () => flipCards.some((c) => c.classList.contains('is-flipped'));
+
+    flipCards.forEach((card) => {
+      card.addEventListener('click', () => {
+        const flipped = card.classList.toggle('is-flipped');
+        card.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+        if (flipped) {
+          stopAutoplay();
+        } else if (!anyCardFlipped()) {
+          startAutoplay();
+        }
+      });
+    });
 
     const slideCenterDelta = (slide: HTMLElement): number => {
       const trackRect = track.getBoundingClientRect();
@@ -1001,9 +1064,9 @@ export function mountGuestPhotos(
 
     const startAutoplay = () => {
       stopAutoplay();
-      if (total < 2 || userPaused || interactionPaused || document.hidden) return;
+      if (total < 2 || userPaused || interactionPaused || anyCardFlipped() || document.hidden) return;
       autoplayTimer = window.setInterval(() => {
-        if (document.hidden || document.querySelector('dialog[open]')) return;
+        if (document.hidden || anyCardFlipped() || document.querySelector('dialog[open]')) return;
         const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
         scrollToSlide(baseIdx + 1);
       }, AUTOPLAY_INTERVAL_MS);

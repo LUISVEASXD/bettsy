@@ -330,12 +330,18 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
   await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
 
-  // Clicking the uploaded photo opens lightbox with the guest's words displayed
-  await page.locator('.photos-card').first().click();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator('[data-lightbox-message]')).toContainText('noche inolvidable');
-  await dialog.locator('.lightbox-close').click();
+  // Clicking the card flips it in place (3D flip card) to reveal the guest's words, without opening the lightbox
+  const firstCard = page.locator('[data-flip-card]').first();
+  await expect(firstCard).toHaveAttribute('aria-pressed', 'false');
+  await firstCard.click();
+  await expect(firstCard).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstCard).toHaveClass(/is-flipped/);
+  await expect(firstCard.locator('[data-flip-message]')).toContainText('noche inolvidable');
   await expect(dialog).toBeHidden();
+
+  // Clicking again flips it back to the photo
+  await firstCard.click();
+  await expect(firstCard).toHaveAttribute('aria-pressed', 'false');
 
   // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered
   await page.reload({ waitUntil: 'networkidle' });
