@@ -1,20 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const PAGES = ['/v2/'];
 
-async function mockExternalAndApi(page: Page): Promise<void> {
-  await page.route('https://www.google.com/maps**', (routeReq) =>
-    routeReq.fulfill({
-      status: 200,
-      contentType: 'text/html',
-      body: '<html><body style="margin:0;background:#1a1a1a;color:#ccc;font:12px sans-serif;display:grid;place-items:center;height:100vh">Mapa Santa Birra</body></html>',
-    }),
-  );
-}
-
 for (const route of PAGES) {
-  test(`page ${route} loads without console errors, broken images, or removed sections`, async ({
+  test(`page ${route} loads without console errors, broken images, iframes, or removed sections`, async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -27,15 +17,17 @@ for (const route of PAGES) {
       errors.push(err.message);
     });
 
-    await mockExternalAndApi(page);
-
     const response = await page.goto(route, { waitUntil: 'networkidle' });
     expect(response?.ok()).toBe(true);
+
+    // Zero iframes anywhere on the page (prevents Android OOPIF/WebGL subframe crashes)
+    await expect(page.locator('iframe')).toHaveCount(0);
 
     // Scroll each image into view so loading="lazy" triggers deterministically, then wait for naturalWidth > 0
     await page.evaluate(async () => {
       const imgs = Array.from(document.querySelectorAll('img'));
       for (const img of imgs) {
+        if (img.closest('[hidden]')) continue;
         img.scrollIntoView({ behavior: 'instant', block: 'center' });
         if (!img.complete || img.naturalWidth === 0) {
           await new Promise<void>((resolve) => {
@@ -52,25 +44,26 @@ for (const route of PAGES) {
     const brokenImages = await page.evaluate(() => {
       const imgs = Array.from(document.querySelectorAll('img'));
       return imgs
-        .filter((img) => !img.complete || img.naturalWidth === 0)
+        .filter((img) => !img.closest('[hidden]') && (!img.complete || img.naturalWidth === 0))
         .map((img) => img.getAttribute('src'));
     });
 
     expect(brokenImages).toEqual([]);
     expect(errors).toEqual([]);
 
-    // Ensure removed terms/sections do not appear
+    // Ensure removed terms/sections and phone digits never appear in page text or HTML
     const bodyText = await page.locator('body').innerText();
     expect(bodyText.toLowerCase()).not.toContain('dress code');
     expect(bodyText.toLowerCase()).not.toContain('piscina');
     expect(bodyText).not.toContain('Capítulos');
     expect(bodyText).not.toContain('Su mundo');
+
+    const rawHtml = await page.content();
+    expect(rawHtml).not.toMatch(/593\s*9\d/);
   });
 
   test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await mockExternalAndApi(page);
-
     await page.goto(route, { waitUntil: 'networkidle' });
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -82,34 +75,34 @@ for (const route of PAGES) {
 }
 
 test('root redirects to /v2/', async ({ page }) => {
-  await mockExternalAndApi(page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/v2\/$/);
 });
 
-test('interactive flows (order, step quiz, clean WhatsApp RSVP, .ics, lightbox) on /v2/', async ({
+test('interactive flows (clean title, self-hosted map zoom, quiz, private /rsvp, .ics, lightbox) on /v2/', async ({
   page,
 }) => {
-  await mockExternalAndApi(page);
-
   await page.goto('/v2/', { waitUntil: 'networkidle' });
 
-  // Clean title & OG metadata without "Edición Bordeaux", plus official Google Maps /maps/embed URL
+  // Clean title & OG metadata without "Edición Bordeaux"
   await expect(page).toHaveTitle('Bettsy — Sábado 5 de diciembre en Santa Birra');
   const ogTitle = await page.locator('meta[property="og:title"]').getAttribute('content');
   expect(ogTitle).toBe('Bettsy — Sábado 5 de diciembre en Santa Birra');
   expect(ogTitle).not.toContain('Bordeaux');
 
-  const mapSrc = await page.locator('iframe.map-frame').getAttribute('src');
-  expect(mapSrc).toBeTruthy();
-  expect(mapSrc!.startsWith('https://www.google.com/maps/embed?pb=')).toBe(true);
-  expect(mapSrc).toContain('0x4620fd87b36d7e01');
+  // Self-hosted interactive map widget toggles cleanly between Calle and Zona
+  await expect(page.locator('[data-map-layer="calle"]')).toBeVisible();
+  await expect(page.locator('[data-map-layer="zona"]')).toBeHidden();
+  await page.locator('[data-map-zoom="zona"]').click();
+  await expect(page.locator('[data-map-zoom="zona"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-map-layer="zona"]')).toBeVisible();
+  await page.locator('[data-map-zoom="calle"]').click();
+  await expect(page.locator('[data-map-layer="calle"]')).toBeVisible();
 
-  // No links to removed editions or review studio, and phone number not shown visibly in RSVP
+  // No links to removed editions or review studio
   await expect(
     page.locator('a[href*="/v1/"], a[href*="/v3/"], a[href*="/review"]'),
   ).toHaveCount(0);
-  await expect(page.locator('[data-rsvp-root]')).not.toContainText('+593 90 000 0000');
 
   // 0) Invitation action order: 1st Google Calendar, 2nd Google Maps
   const actionLinks = page.locator('[data-invite-actions] a');
@@ -123,7 +116,7 @@ test('interactive flows (order, step quiz, clean WhatsApp RSVP, .ics, lightbox) 
   // Reading progress indicator exists
   await expect(page.locator('.reading-progress')).toHaveCount(1);
 
-  // 1) Interactive Quiz Deck: answer all 5 questions (nombre:1, playa:1 Salinas, fecha:1, lugar:2, color:2)
+  // 1) Interactive Quiz Deck: answer all 5 questions
   const rightChoices = [
     { id: 'nombre', idx: 1 },
     { id: 'playa', idx: 1 },
@@ -142,16 +135,15 @@ test('interactive flows (order, step quiz, clean WhatsApp RSVP, .ics, lightbox) 
 
   await expect(page.locator('[data-quiz-score]')).toHaveText('5/5', { timeout: 5000 });
 
-  // 2) RSVP WhatsApp link uses direct api.whatsapp.com URL without broken surrogate/emoji
+  // 2) RSVP link routes through server-side /rsvp?text=... without leaking phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');
   await page.locator('label.rsvp-seg-option', { hasText: 'Con acompañante' }).click();
 
-  const waHref = await page.locator('[data-rsvp-link]').getAttribute('href');
-  expect(waHref).toBeTruthy();
-  expect(waHref!.startsWith('https://api.whatsapp.com/send/?phone=593900000000&text=')).toBe(
-    true,
-  );
-  const decoded = decodeURIComponent(waHref!.split('text=')[1]);
+  const rsvpHref = await page.locator('[data-rsvp-link]').getAttribute('href');
+  expect(rsvpHref).toBeTruthy();
+  expect(rsvpHref!.startsWith('/rsvp?text=')).toBe(true);
+  expect(rsvpHref).not.toMatch(/\d{8,}/);
+  const decoded = decodeURIComponent(rsvpHref!.split('text=')[1]);
   expect(decoded).toContain('Camila Torres');
   expect(decoded).toContain('acompañante');
   expect(decoded).toContain('5/5');

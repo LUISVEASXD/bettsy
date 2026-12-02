@@ -25,6 +25,16 @@ export function buildWhatsAppMessage(template: string, params: WhatsAppParams): 
   );
 }
 
+export function buildRsvpEndpointUrl(
+  baseUrl: string,
+  template: string,
+  params: WhatsAppParams,
+): string {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  const text = buildWhatsAppMessage(template, params);
+  return `${normalizedBase}rsvp?text=${encodeURIComponent(text)}`;
+}
+
 export function buildWhatsAppUrl(
   phoneNumber: string,
   template: string,

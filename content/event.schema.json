@@ -15,7 +15,6 @@
         "venue",
         "city",
         "mapsUrl",
-        "mapEmbedUrl",
         "lat",
         "lng",
         "startISO",
@@ -27,7 +26,6 @@
         "venue": { "type": "string", "minLength": 1 },
         "city": { "type": "string", "minLength": 1 },
         "mapsUrl": { "type": "string", "pattern": "^https://" },
-        "mapEmbedUrl": { "type": "string", "pattern": "^https://www\\.google\\.com/maps/embed\\?" },
         "lat": { "type": "number", "minimum": -90, "maximum": 90 },
         "lng": { "type": "number", "minimum": -180, "maximum": 180 },
         "startISO": { "type": "string", "minLength": 10 },
@@ -39,10 +37,8 @@
     "rsvp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["whatsapp", "placeholder", "messageTemplate"],
+      "required": ["messageTemplate"],
       "properties": {
-        "whatsapp": { "type": "string", "pattern": "^[0-9]{8,15}$" },
-        "placeholder": { "type": "boolean" },
         "messageTemplate": { "type": "string", "minLength": 10 }
       }
     },

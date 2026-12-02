@@ -46,9 +46,10 @@ func main() {
 	}
 
 	handler, err := app.NewHandler(app.Config{
-		StaticDir:   *staticDir,
-		ContentFile: *contentFile,
-		Logger:      log.Default(),
+		StaticDir:      *staticDir,
+		ContentFile:    *contentFile,
+		WhatsAppNumber: os.Getenv("WHATSAPP_NUMBER"),
+		Logger:         log.Default(),
 	})
 	if err != nil {
 		log.Fatalf("failed to initialize server: %v", err)

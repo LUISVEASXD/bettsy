@@ -13,7 +13,9 @@ cd "$ROOT_DIR/web"
 npx tsc --noEmit
 npm test
 
-echo "==> 3/5 Production builds (root + GitHub Pages subpath)"
+echo "==> 3/5 Production builds (all-editions check + GitHub Pages subpath + V2-only root)"
+ALL_EDITIONS=1 npm run build
+! grep -q '{{' dist/v1/index.html dist/v3/index.html
 BASE_PATH=/bettsy/ npm run build
 grep -q '/bettsy/img/' dist/v2/index.html
 ! grep -q '{{' dist/index.html dist/v2/index.html

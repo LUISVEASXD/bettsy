@@ -1,0 +1,646 @@
+/* V3 Revista — Warm Editorial Paper & Night Invitation Pass */
+
+:root {
+  --bg: #f6f1eb;
+  --surface: #ece4db;
+  --surface-alt: #e4dad0;
+  --ink: #1b1413;
+  --ink-muted: #5a4c48;
+  --accent: #6e1b27;
+  --accent-soft: rgba(110, 27, 39, 0.1);
+  --rule: rgba(27, 20, 19, 0.15);
+  --selection-bg: rgba(110, 27, 39, 0.22);
+  --progress-accent: #b51f35;
+  --progress-glow: rgba(181, 31, 53, 0.4);
+
+  --quiz-bg: #faf6f1;
+  --quiz-choice-bg: #ffffff;
+  --quiz-track: rgba(27, 20, 19, 0.12);
+  --quiz-cta-ink: #f6f1eb;
+  --quiz-radius: 16px;
+
+  --rsvp-radius: 12px;
+  --rsvp-seg-radius: 999px;
+  --rsvp-border: rgba(27, 20, 19, 0.16);
+  --rsvp-input-bg: #ffffff;
+  --rsvp-seg-track: #efe7de;
+  --rsvp-seg-active-bg: #6e1b27;
+  --rsvp-seg-active-ink: #f6f1eb;
+  --rsvp-bubble-bg: #f3ece3;
+
+  --lightbox-bg: #181012;
+  --lightbox-ink: #f5ede6;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-script: 'Mrs Saint Delafield', cursive;
+  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
+}
+
+.lightbox-dialog {
+  --ink-muted: #ccb9af;
+  --rule: rgba(245, 237, 230, 0.18);
+}
+
+.mag-cover-frame picture,
+.mag-pass-photo picture,
+.mag-spread-frame picture,
+.mag-zoo-frame picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Perfectly Centered Newspaper/Magazine Header */
+.mag-header {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.mag-dateline {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.mag-date-left {
+  display: none;
+}
+
+.mag-date-center {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.mag-date-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mag-date-right a {
+  text-decoration: none;
+  color: var(--ink-muted);
+}
+
+.mag-date-right a:hover {
+  color: var(--accent);
+}
+
+.mag-masthead {
+  padding: 1.35rem 0 1rem;
+  text-align: center;
+  border-bottom: 2px solid var(--ink);
+}
+
+.mag-logo {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: clamp(3.8rem, 10vw, 6.8rem);
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.mag-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.65rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.mag-nav a {
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.mag-nav a:hover {
+  color: var(--accent);
+}
+
+/* Cover Spread Hero */
+.mag-hero {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: clamp(2rem, 4.5vw, 3.6rem) 1.25rem;
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+}
+
+.mag-byline {
+  margin: 0 0 0.65rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.mag-headline {
+  margin: 0 0 1.15rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.45rem, 5vw, 4.1rem);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.mag-lead {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  line-height: 1.68;
+  color: var(--ink-muted);
+  max-width: 52ch;
+}
+
+.mag-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.45rem;
+}
+
+.mag-signature {
+  margin: 1.1rem 0 0;
+  font-family: var(--font-script);
+  font-size: clamp(2.8rem, 4.8vw, 3.8rem);
+  line-height: 0.9;
+  color: var(--accent);
+}
+
+.mag-cover-figure {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.mag-cover-frame {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.mag-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+}
+
+.mag-caption {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  text-align: end;
+}
+
+/* Buttons */
+.mag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.82rem 1.55rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.mag-btn-solid {
+  background: var(--accent);
+  color: #f6f1eb;
+  border-color: var(--accent);
+}
+
+.mag-btn-solid:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.mag-btn-outline {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+.mag-btn-outline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mag-btn-nude {
+  background: #e3c3ad;
+  color: #181012;
+  border-color: #e3c3ad;
+}
+
+.mag-btn-nude:hover {
+  background: #f6f1eb;
+  border-color: #f6f1eb;
+}
+
+.mag-btn-pass-ghost {
+  background: transparent;
+  color: #f5ece4;
+  border-color: rgba(227, 195, 173, 0.28);
+}
+
+.mag-btn-pass-ghost:hover {
+  border-color: #e3c3ad;
+  color: #e3c3ad;
+}
+
+.mag-btn-wide {
+  width: 100%;
+}
+
+/* Dark Night Invitation Pass featuring sofa-noche */
+.mag-pass-wrap {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem clamp(2.5rem, 5vw, 4rem);
+}
+
+.mag-pass {
+  --countdown-ink: #f5ece4;
+  --countdown-muted: #cbbab0;
+  --countdown-rule: rgba(227, 195, 173, 0.22);
+  --countdown-bg: rgba(255, 255, 255, 0.04);
+
+  background: linear-gradient(145deg, #211014 0%, #150c0e 100%);
+  color: #f5ece4;
+  padding: clamp(1.4rem, 3.5vw, 2.6rem);
+  border-radius: 16px;
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+}
+
+.mag-pass-photo {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(227, 195, 173, 0.22);
+}
+
+.mag-pass-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+}
+
+.mag-pass-details {
+  display: grid;
+  gap: 1.35rem;
+}
+
+.mag-pass-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.1rem, 3.8vw, 2.9rem);
+  line-height: 1.05;
+  color: #e3c3ad;
+}
+
+.mag-pass-facts {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid rgba(227, 195, 173, 0.16);
+}
+
+.mag-pass-facts div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.mag-pass-facts dt {
+  font-size: 0.82rem;
+  color: #e3c3ad;
+}
+
+.mag-pass-facts dd {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 500;
+  color: #f5ece4;
+}
+
+.mag-pass-sub {
+  display: block;
+  margin-bottom: 0.55rem;
+  font-size: 0.8rem;
+  color: #cbbab0;
+}
+
+.mag-map {
+  border-color: rgba(227, 195, 173, 0.22);
+  height: 195px;
+}
+
+.mag-pass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mag-ics-link {
+  background: transparent;
+  border: 0;
+  padding: 0.45rem 0.55rem;
+  color: #cbbab0;
+  font-size: 0.84rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.mag-ics-link:hover {
+  color: #e3c3ad;
+}
+
+/* Editorial Sections */
+.mag-section {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: clamp(2.6rem, 5vw, 4.4rem) 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.mag-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.mag-section-head-center {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.mag-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.05rem, 3.8vw, 2.95rem);
+  line-height: 1.08;
+  color: var(--ink);
+}
+
+.mag-section-sub {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+/* 4-photo editorial spread */
+.mag-spread-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.mag-spread-item {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mag-spread-frame {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.mag-spread-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mag-spread-frame:hover .mag-spread-img {
+  transform: scale(1.03);
+}
+
+.mag-spread-item figcaption {
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+/* V3 Two-Column Editorial VIP Ticket RSVP */
+.mag-ticket {
+  max-width: 960px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  box-shadow: 0 22px 54px rgba(27, 20, 19, 0.1);
+  display: grid;
+}
+
+.mag-ticket-stub {
+  background: linear-gradient(155deg, #281016 0%, #160c0e 100%);
+  color: #f5ece4;
+  padding: clamp(1.75rem, 3.5vw, 2.6rem);
+  display: grid;
+  align-content: space-between;
+  gap: 1.4rem;
+  border-bottom: 1px dashed rgba(227, 195, 173, 0.3);
+}
+
+.mag-ticket-kicker {
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e3c3ad;
+}
+
+.mag-ticket-date {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 6vw, 4.6rem);
+  line-height: 0.9;
+  color: #f5ece4;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.mag-ticket-date span {
+  font-size: 1.4rem;
+  letter-spacing: 0.12em;
+  color: #e3c3ad;
+}
+
+.mag-ticket-meta {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.mag-ticket-meta strong {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 400;
+  color: #f5ece4;
+}
+
+.mag-ticket-meta span {
+  font-size: 0.9rem;
+  color: #cbbab0;
+}
+
+.mag-ticket-sign {
+  margin: 0;
+  font-family: var(--font-script);
+  font-size: 2.8rem;
+  line-height: 0.85;
+  color: #c46a77;
+}
+
+.mag-ticket-body {
+  background: #faf6f1;
+  padding: clamp(1.6rem, 3.5vw, 2.6rem);
+  display: grid;
+  gap: 1.4rem;
+}
+
+.mag-rsvp-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mag-rsvp-sub {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-muted);
+}
+
+/* Footer */
+.mag-footer {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 2.4rem 1.25rem 3.8rem;
+  border-top: 2px solid var(--ink);
+}
+
+.mag-footer-inner {
+  display: grid;
+  gap: 1.45rem;
+  align-items: center;
+}
+
+.mag-zoo-frame {
+  width: 132px;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+}
+
+.mag-zoo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.mag-zoo-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  color: var(--ink);
+}
+
+.mag-zoo-note {
+  margin: 0.35rem 0 0.8rem;
+  color: var(--ink-muted);
+}
+
+.mag-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Desktop Breakpoints */
+@media (min-width: 820px) {
+  .mag-dateline {
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+
+  .mag-date-left {
+    display: inline;
+    justify-self: start;
+  }
+
+  .mag-date-right {
+    justify-self: end;
+  }
+
+  .mag-hero {
+    grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+    gap: 3.5rem;
+  }
+
+  .mag-pass {
+    grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.18fr);
+    gap: 2.75rem;
+  }
+
+  .mag-spread-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.3rem;
+  }
+
+  .mag-ticket {
+    grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
+  }
+
+  .mag-ticket-stub {
+    border-bottom: 0;
+    border-inline-end: 1px dashed rgba(227, 195, 173, 0.3);
+  }
+
+  .mag-footer-inner {
+    grid-template-columns: 132px 1fr;
+    gap: 1.85rem;
+  }
+}

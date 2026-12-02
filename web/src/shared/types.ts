@@ -2,7 +2,6 @@ export interface EventInfo {
   venue: string;
   city: string;
   mapsUrl: string;
-  mapEmbedUrl?: string;
   lat: number;
   lng: number;
   startISO: string;
@@ -12,8 +11,6 @@ export interface EventInfo {
 }
 
 export interface RsvpInfo {
-  whatsapp: string;
-  placeholder: boolean;
   messageTemplate: string;
 }
 

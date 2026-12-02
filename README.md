@@ -32,14 +32,17 @@ bettsy/
 └── Makefile                    # Comandos unificados
 ```
 
-## Cómo editar contenido (WhatsApp, quiz, horarios)
+## Privacidad y configuración (`.env`)
 
-Toda la información vive en [`content/event.json`](content/event.json):
+El número real de WhatsApp **nunca** se guarda en el repositorio ni se incrusta en el HTML/JS estático. El servidor Go lee `WHATSAPP_NUMBER` desde una variable de entorno privada y redirige desde `/rsvp?text=...`:
 
-1. **Número de WhatsApp**: reemplaza `rsvp.whatsapp` (`593900000000`) por el número real en formato internacional sin `+` (ej. `593991234567`) y cambia `rsvp.placeholder` a `false`.
-2. **Preguntas del quiz**: revisa las marcadas con `"todo": true` (preguntas 4 y 5) y ajusta `options` o `answer` (índice base 0).
-3. **Dress code y timeline**: edita `event.dressCode` y los pasos de `timeline` (usados en V2 Bordeaux).
-4. **Fotos**: si agregas o cambias archivos en `img/`, actualiza el arreglo `photos` y regenera los assets.
+1. Copia `.env.example` a `.env` en el servidor (`.env` está excluido en `.gitignore` y `.dockerignore`):
+   ```bash
+   cp .env.example .env
+   chmod 600 .env
+   ```
+2. Configura `WHATSAPP_NUMBER` (solo dígitos en formato internacional, sin `+`) y opcionalmente `SITE_URL`.
+3. Textos, preguntas del quiz y horarios viven en [`content/event.json`](content/event.json). Las ediciones alternativas (`web/v1/` y `web/v3/`) se conservan en el código fuente, pero la compilación de producción publica únicamente `/v2/` (usa `ALL_EDITIONS=1` si deseas compilar todas en local).
 
 ## Comandos principales
 

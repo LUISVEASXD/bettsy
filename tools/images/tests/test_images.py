@@ -97,3 +97,15 @@ def test_cutout_has_alpha_and_transparency() -> None:
         opaque_ratio = sum(hist[240:]) / total
         assert transparent_ratio > 0.15, f"Too little transparency: {transparent_ratio:.2f}"
         assert opaque_ratio > 0.15, f"Too little foreground: {opaque_ratio:.2f}"
+
+
+def test_map_assets_exist_and_have_no_exif() -> None:
+    maps_dir = ROOT / "web" / "public" / "maps"
+    for name in ("santa-birra-calle", "santa-birra-zona"):
+        for ext in ("webp", "jpg"):
+            path = maps_dir / f"{name}.{ext}"
+            assert path.exists(), f"Missing map asset {path}"
+            assert 15 * 1024 < path.stat().st_size < 300 * 1024, f"Unexpected size for {path}"
+            with Image.open(path) as img:
+                assert img.size == (900, 480)
+                assert len(img.getexif()) == 0, f"EXIF leaked in {path.name}"

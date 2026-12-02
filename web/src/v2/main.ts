@@ -13,6 +13,7 @@ import rawManifest from '../generated/images.json';
 import { mountCalendarActions } from '../shared/calendar';
 import { mountCountdown } from '../shared/countdown';
 import { mountLightbox } from '../shared/lightbox';
+import { mountMapWidgets } from '../shared/map';
 import { mountReadingProgress } from '../shared/progress';
 import { mountQuiz } from '../shared/quiz';
 import { mountReveal } from '../shared/reveal';
@@ -27,6 +28,7 @@ mountReadingProgress();
 mountCountdown(document.querySelector<HTMLElement>('[data-countdown]'), eventContent.event.startISO);
 mountCalendarActions(eventContent.event, eventContent.name);
 mountLightbox(eventContent.photos, imageManifest);
+mountMapWidgets();
 
 const rsvpCtrl = mountRsvp(
   document.querySelector<HTMLElement>('[data-rsvp-root]'),

@@ -1,3 +1,11 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Raw uncropped camera originals (only web/public/img/ stripped WebP/JPG are tracked)
+img/
+
 # Dependencies & virtualenvs
 node_modules/
 tools/images/.venv/
@@ -18,6 +26,3 @@ data/
 Thumbs.db
 *.swp
 *.log
-
-# NOTE: web/public/img/ and web/src/generated/ ARE committed on purpose
-# so Docker, CI, and GitHub Pages build without downloading ML weights.

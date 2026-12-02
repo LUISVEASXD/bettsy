@@ -1,5 +1,7 @@
 .git
 .github
+.env
+.env.*
 img/
 data/
 tools/

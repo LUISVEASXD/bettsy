@@ -17,8 +17,6 @@ interface EventData {
   edition: string;
   event: Record<string, string | number>;
   rsvp: {
-    whatsapp: string;
-    placeholder: boolean;
     messageTemplate: string;
   };
   article: {
@@ -102,12 +100,7 @@ export function htmlContentPlugin(): Plugin {
     },
 
     buildStart() {
-      const { event } = loadData();
-      if (event.rsvp.placeholder) {
-        console.warn(
-          '\n[bettsy] AVISO: content/event.json todavía usa el número de WhatsApp de prueba (rsvp.placeholder = true). Actualízalo antes de publicar.\n',
-        );
-      }
+      loadData();
     },
 
     transformIndexHtml: {

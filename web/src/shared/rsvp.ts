@@ -1,5 +1,5 @@
 import type { RsvpInfo } from './types';
-import { buildWhatsAppMessage, buildWhatsAppUrl } from './whatsapp';
+import { buildRsvpEndpointUrl, buildWhatsAppMessage } from './whatsapp';
 
 export interface RsvpController {
   setQuizScore: (score: { correct: number; total: number } | null) => void;
@@ -41,7 +41,7 @@ export function mountRsvp(root: HTMLElement | null, rsvp: RsvpInfo): RsvpControl
       score: latestScore,
     });
 
-    const url = buildWhatsAppUrl(rsvp.whatsapp, rsvp.messageTemplate, {
+    const url = buildRsvpEndpointUrl(import.meta.env.BASE_URL, rsvp.messageTemplate, {
       nombre: rawName || 'Invitado',
       acompanante,
       score: latestScore,

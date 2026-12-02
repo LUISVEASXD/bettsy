@@ -6,19 +6,25 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Config configures the HTTP handler for the Bettsy invitation server.
 type Config struct {
-	StaticDir   string
-	ContentFile string
-	Logger      *log.Logger
+	StaticDir      string
+	ContentFile    string
+	WhatsAppNumber string
+	Logger         *log.Logger
 }
 
 const cspHeader = "default-src 'self'; " +
@@ -26,13 +32,93 @@ const cspHeader = "default-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"script-src 'self'; " +
 	"font-src 'self' data:; " +
-	"frame-src 'self' https://www.google.com https://maps.google.com; " +
-	"frame-ancestors 'self'; " +
+	"frame-src 'none'; " +
+	"object-src 'none'; " +
+	"frame-ancestors 'none'; " +
 	"connect-src 'self'; " +
-	"base-uri 'self'; " +
-	"form-action 'self' https://wa.me https://api.whatsapp.com"
+	"base-uri 'none'; " +
+	"form-action 'self'"
 
-// NewHandler creates the configured HTTP handler serving the API and static files.
+type ipRateLimiter struct {
+	mu      sync.Mutex
+	window  time.Time
+	counts  map[string]int
+	maxReqs int
+}
+
+func newIPRateLimiter(maxPerMin int) *ipRateLimiter {
+	return &ipRateLimiter{
+		window:  time.Now().Truncate(time.Minute),
+		counts:  make(map[string]int),
+		maxReqs: maxPerMin,
+	}
+}
+
+func (rl *ipRateLimiter) allow(ip string) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	nowWin := time.Now().Truncate(time.Minute)
+	if !nowWin.Equal(rl.window) {
+		rl.window = nowWin
+		rl.counts = make(map[string]int)
+	}
+	if rl.counts[ip] >= rl.maxReqs {
+		return false
+	}
+	rl.counts[ip]++
+	return true
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if host == "127.0.0.1" || host == "::1" {
+		if xrip := strings.TrimSpace(r.Header.Get("X-Real-IP")); xrip != "" {
+			return xrip
+		}
+	}
+	return host
+}
+
+func sanitizePhoneDigits(raw string) string {
+	var b strings.Builder
+	for _, r := range raw {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	digits := b.String()
+	if len(digits) < 8 || len(digits) > 15 {
+		return ""
+	}
+	return digits
+}
+
+func sanitizeRsvpText(raw string) (string, bool) {
+	if !utf8.ValidString(raw) {
+		return "", false
+	}
+	var b strings.Builder
+	for _, r := range raw {
+		if r == utf8.RuneError || unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	cleaned := strings.Join(strings.Fields(b.String()), " ")
+	runes := []rune(cleaned)
+	if len(runes) < 10 || len(runes) > 500 {
+		return "", false
+	}
+	if !strings.HasPrefix(cleaned, "¡Hola Bettsy!") {
+		return "", false
+	}
+	return cleaned, true
+}
+
+// NewHandler creates the configured HTTP handler serving the API, private RSVP redirect, and static files.
 func NewHandler(cfg Config) (http.Handler, error) {
 	if cfg.StaticDir == "" {
 		return nil, fmt.Errorf("StaticDir is required")
@@ -44,6 +130,8 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	waDigits := sanitizePhoneDigits(cfg.WhatsAppNumber)
+	rsvpLimiter := newIPRateLimiter(20)
 
 	logger := cfg.Logger
 	if logger == nil {
@@ -69,6 +157,28 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		_, _ = w.Write(eventBytes)
 	})
 
+	mux.HandleFunc("GET /rsvp", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
+		if !rsvpLimiter.allow(clientIP(r)) {
+			http.Error(w, "Demasiados intentos. Espera un minuto.", http.StatusTooManyRequests)
+			return
+		}
+		if waDigits == "" {
+			http.Error(w, "Confirmación por WhatsApp no configurada en este entorno.", http.StatusServiceUnavailable)
+			return
+		}
+		cleanText, ok := sanitizeRsvpText(r.URL.Query().Get("text"))
+		if !ok {
+			http.Error(w, "Mensaje de confirmación inválido.", http.StatusBadRequest)
+			return
+		}
+		target := "https://api.whatsapp.com/send/?phone=" + waDigits + "&text=" + url.QueryEscape(cleanText)
+		http.Redirect(w, r, target, http.StatusFound)
+	})
+
 	mux.HandleFunc("/v2", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v2/", http.StatusMovedPermanently)
 	})
@@ -85,9 +195,11 @@ func NewHandler(cfg Config) (http.Handler, error) {
 			return
 		}
 		cleanPath := path.Clean("/" + r.URL.Path)
-		if strings.HasPrefix(cleanPath, "/assets/") || strings.HasPrefix(cleanPath, "/img/") {
+		if strings.HasPrefix(cleanPath, "/assets/") ||
+			strings.HasPrefix(cleanPath, "/img/") ||
+			strings.HasPrefix(cleanPath, "/maps/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		} else if cleanPath == "/" || strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(cleanPath, ".html") {
+		} else if strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(cleanPath, ".html") {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
 
@@ -125,6 +237,7 @@ func loadSanitizedEvent(contentFile string) ([]byte, error) {
 		return nil, fmt.Errorf("parse content file %s: %w", contentFile, err)
 	}
 	if rsvp, ok := payload["rsvp"].(map[string]any); ok {
+		delete(rsvp, "whatsapp")
 		delete(rsvp, "placeholder")
 	}
 	sanitized, err := json.Marshal(payload)
@@ -139,7 +252,9 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
+		h.Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+		h.Set("X-Frame-Options", "DENY")
 		h.Set("Content-Security-Policy", cspHeader)
 		next.ServeHTTP(w, r)
 	})
