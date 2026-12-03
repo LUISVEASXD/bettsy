@@ -954,91 +954,13 @@ progress.quiz-progress::-moz-progress-bar {
   }
 }
 
-/* Finale Video Floating Card Popup (<dialog>) */
-dialog.quiz-video-dialog {
-  margin: auto;
-  padding: 0;
-  border: 1px solid rgba(227, 195, 173, 0.42);
-  border-radius: 18px;
-  background: linear-gradient(165deg, #271116 0%, #140a0c 85%);
-  color: var(--ink, #efe6df);
-  width: fit-content;
-  max-width: min(90vw, 356px);
-  max-height: 92dvh;
-  overflow: hidden;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.76);
-}
-
-dialog.quiz-video-dialog[open] {
-  display: block;
-}
-
-dialog.quiz-video-dialog::backdrop {
-  background: rgba(10, 4, 6, 0.82);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog.quiz-video-dialog[open] {
-    animation: quizCardFloatIn 320ms cubic-bezier(0.2, 0, 0, 1) both;
-  }
-
-  @keyframes quizCardFloatIn {
-    from {
-      opacity: 0;
-      transform: translateY(12px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-}
-
-.quiz-video-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.75rem;
-  max-height: 92dvh;
-  overflow: hidden;
-}
-
-.quiz-video-card-head {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-inline: 0.25rem;
-}
-
-.quiz-video-card-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 1.25rem;
-  color: var(--accent, #e3c3ad);
-}
-
-.quiz-video-stage {
+/* In-deck Reward Video Moment (shown like the moment photos ONLY when a word is submitted) */
+.quiz-moment-video-frame {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #0d0708;
 }
 
-.quiz-video-popup-el {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: min(84vw, 326px);
-  max-height: min(74dvh, 540px);
+.quiz-moment-video {
   aspect-ratio: 478 / 850;
-  object-fit: contain;
   background: #0d0708;
   cursor: pointer;
 }
@@ -1059,97 +981,6 @@ dialog.quiz-video-dialog::backdrop {
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-}
-
-/* Inline Finale Video Replay inside Quiz Summary Card */
-.quiz-inline-video {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 340px;
-}
-
-.quiz-inline-video-cover {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  width: 100%;
-  padding: 0.5rem 0.85rem 0.5rem 0.5rem;
-  border-radius: 12px;
-  border: 1px solid rgba(227, 195, 173, 0.3);
-  background: rgba(20, 11, 13, 0.62);
-  color: var(--ink, #efe6df);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-.quiz-inline-video-cover:hover {
-  border-color: var(--accent, #e3c3ad);
-  background: rgba(45, 18, 24, 0.72);
-}
-
-.quiz-inline-video-thumb-wrap {
-  position: relative;
-  width: 56px;
-  height: 76px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #0d0708;
-}
-
-.quiz-inline-video-thumb {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.quiz-inline-play-icon {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: rgba(20, 11, 13, 0.82);
-  border: 1px solid rgba(227, 195, 173, 0.68);
-  color: var(--accent, #e3c3ad);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.quiz-inline-video-meta {
-  display: grid;
-  gap: 0.16rem;
-}
-
-.quiz-inline-video-meta strong {
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--ink, #efe6df);
-}
-
-.quiz-inline-video-meta span {
-  font-size: 0.78rem;
-  color: var(--ink-muted, #cdb7ac);
-}
-
-.quiz-inline-player-shell {
-  width: min(100%, 248px);
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(227, 195, 173, 0.34);
-  background: #0d0708;
-}
-
-.quiz-inline-player {
-  display: block;
-  width: 100%;
-  max-height: 380px;
-  height: auto;
-  background: #0d0708;
 }
 
 .quiz-confetti-canvas {

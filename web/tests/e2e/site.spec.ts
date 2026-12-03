@@ -449,28 +449,18 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-quiz-word-input]').fill('auténtica');
   await page.locator('[data-quiz-word-submit]').click();
 
-  // Finale video pops up automatically as a floating card, auto-closes when video ends, then launches slow multi-burst confetti
-  const quizVideoDialog = page.locator('dialog.quiz-video-dialog');
-  await expect(quizVideoDialog).toBeVisible({ timeout: 5000 });
-  await page.locator('[data-quiz-popup-video]').dispatchEvent('ended');
-  await expect(quizVideoDialog).toBeHidden({ timeout: 3000 });
+  // Answering "Describe en una palabra a Bettsy" shows the video in-deck just like the moment photos (no modal popup, no video on final score)
+  await expect(page.locator('[data-quiz-reward-video]')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('dialog.quiz-video-dialog')).toHaveCount(0);
+  await page.locator('[data-quiz-reward-video-el]').dispatchEvent('ended');
 
   await expect(page.locator('[data-quiz-score]')).toHaveText('6/6', { timeout: 5000 });
+  await expect(page.locator('[data-quiz-inline-video]')).toHaveCount(0);
   await expect(page.locator('canvas.quiz-confetti-canvas[data-confetti-active="true"]')).toBeVisible();
   await expect(page.locator('[data-quiz-prize]')).toBeVisible();
   await expect(page.locator('[data-quiz-prize]')).toContainText('Te ganaste un recuerdo');
   await expect(page.locator('[data-quiz-prize]')).toContainText('Bettsy');
   await expect(page.locator('[data-quiz-prize] svg')).toHaveCount(0);
-
-  // Replayable finale video button inside the quiz summary card re-opens the floating video popup without deforming the summary card
-  await expect(page.locator('[data-quiz-inline-video]')).toBeVisible();
-  const summaryBefore = await page.locator('.quiz-summary-card').boundingBox();
-  await page.locator('[data-quiz-inline-play]').click();
-  await expect(quizVideoDialog).toBeVisible();
-  const summaryDuring = await page.locator('.quiz-summary-card').boundingBox();
-  expect(Math.round(summaryDuring!.height)).toBe(Math.round(summaryBefore!.height));
-  await page.locator('[data-quiz-video-close]').click();
-  await expect(quizVideoDialog).toBeHidden();
 
   // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();

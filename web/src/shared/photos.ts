@@ -41,7 +41,7 @@ const MAX_FILES_PER_UPLOAD = 8;
 const MAX_IMAGE_DIMENSION = 1920;
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 280;
-const AUTOPLAY_INTERVAL_MS = 2900;
+const AUTOPLAY_INTERVAL_MS = 3300;
 const LONG_PRESS_MS = 420;
 const LONG_PRESS_MOVE_PX = 12;
 const DEFAULT_CROP: PhotoCrop = { x: 50, y: 22, zoom: 1 };
@@ -1823,7 +1823,10 @@ export function mountGuestPhotos(
     let userPaused = false;
     let interactionPaused = false;
 
-    const anyCardFlipped = () => flipCards.some((c) => c.classList.contains('is-flipped'));
+    const anyCardFlipped = () =>
+      flipCards.some(
+        (c) => c.classList.contains('is-flipped') || Boolean(c.querySelector('.is-holding')),
+      );
 
     const slideCenterDelta = (slide: HTMLElement): number => {
       const trackRect = track.getBoundingClientRect();
@@ -1959,6 +1962,7 @@ export function mountGuestPhotos(
       else startAutoplay();
     };
 
+    carousel.addEventListener('pointerdown', onPauseEnter);
     carousel.addEventListener('pointerenter', onPauseEnter);
     carousel.addEventListener('pointerleave', onPauseLeave);
     carousel.addEventListener('focusin', onPauseEnter);
