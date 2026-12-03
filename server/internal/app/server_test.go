@@ -621,3 +621,68 @@ func TestPhotoThreeEditsOwnershipAndDelete(t *testing.T) {
 		t.Fatalf("expected 404 after deleting photo, got %d", goneRec.Code)
 	}
 }
+
+func TestAnonymousWordsPersistenceAndValidation(t *testing.T) {
+	h := setupTestHandler(t)
+
+	// 1) Initial empty list
+	getReq := httptest.NewRequest(http.MethodGet, "/api/words", nil)
+	getRec := httptest.NewRecorder()
+	h.ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on GET /api/words, got %d", getRec.Code)
+	}
+	var initial struct {
+		Enabled bool            `json:"enabled"`
+		Words   []AnonymousWord `json:"words"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &initial); err != nil {
+		t.Fatalf("unmarshal initial words: %v", err)
+	}
+	if !initial.Enabled || len(initial.Words) != 0 {
+		t.Fatalf("unexpected initial words state: %+v", initial)
+	}
+
+	// 2) Reject multi-word, single-letter, numeric, or URL inputs (400)
+	for _, bad := range []string{"dos palabras", "a", "1234", "https://spam.test", "hola!"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/words", strings.NewReader(`{"word":"`+bad+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "203.0.113.70:1234"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for %q, got %d: %s", bad, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 3) Accept valid single Spanish word (capitalized cleanly & strictly anonymous)
+	postReq := httptest.NewRequest(http.MethodPost, "/api/words", strings.NewReader(`{"word":"  auténtica  "}`))
+	postReq.Header.Set("Content-Type", "application/json")
+	postReq.RemoteAddr = "203.0.113.71:1234"
+	postRec := httptest.NewRecorder()
+	h.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on valid word, got %d: %s", postRec.Code, postRec.Body.String())
+	}
+	if strings.Contains(postRec.Body.String(), "203.0.113.71") || strings.Contains(postRec.Body.String(), "owner") {
+		t.Fatalf("expected strictly anonymous word payload, got %s", postRec.Body.String())
+	}
+	var created struct {
+		Added AnonymousWord   `json:"added"`
+		Words []AnonymousWord `json:"words"`
+	}
+	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal created word: %v", err)
+	}
+	if created.Added.Word != "Auténtica" || len(created.Words) != 1 {
+		t.Fatalf("unexpected created word payload: %+v", created)
+	}
+
+	// 4) Subsequent GET returns the saved anonymous word
+	get2 := httptest.NewRequest(http.MethodGet, "/api/words", nil)
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, get2)
+	if !strings.Contains(rec2.Body.String(), `"Auténtica"`) {
+		t.Fatalf("expected persisted word in GET /api/words, got %s", rec2.Body.String())
+	}
+}

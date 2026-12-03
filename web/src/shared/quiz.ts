@@ -39,13 +39,16 @@ export function mountQuiz(
   root: HTMLElement | null,
   quiz: QuizData,
   onScored?: (result: QuizScoreResult) => void,
+  onWordSubmit?: (word: string) => Promise<{ ok: boolean; error?: string }>,
 ): void {
   if (!root) return;
 
   const total = quiz.questions.length;
   const answers: Record<string, number> = {};
   let currentIdx = 0;
+  let showWordStep = false;
   let showSummary = false;
+  let submittedWord = false;
   let autoTimer: number | null = null;
   const progressId = `quiz-progress-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -59,6 +62,100 @@ export function mountQuiz(
   const render = () => {
     clearTimer();
     const answeredCount = Object.keys(answers).length;
+
+    if (showWordStep && onWordSubmit) {
+      const doneDots = quiz.questions
+        .map((item, idx) => {
+          const hit = answers[item.id] === item.answer;
+          return `<span class="quiz-step-dot ${hit ? 'is-done-hit' : 'is-done-miss'}">${idx + 1}</span>`;
+        })
+        .join('');
+
+      root.innerHTML = `
+        <div class="quiz-deck quiz-word-step" data-quiz-word-step>
+          <div class="quiz-deck-top">
+            <div class="quiz-progress-meta">
+              <span class="quiz-step-counter">Bonus anónimo · Opcional</span>
+              <div class="quiz-step-dots" aria-label="Preguntas completadas">${doneDots}</div>
+            </div>
+            <progress class="quiz-progress" value="${total}" max="${total}"></progress>
+          </div>
+
+          <form class="quiz-stage quiz-word-form" data-quiz-word-form novalidate>
+            <div class="quiz-word-head">
+              <label for="quiz-one-word-input" class="quiz-prompt">Describe en una palabra a Bettsy:</label>
+              <p class="quiz-word-sub">Opcional y 100% anónimo · aparecerá en el carrusel al final de la invitación.</p>
+            </div>
+            <input
+              id="quiz-one-word-input"
+              type="text"
+              class="upload-input quiz-word-input"
+              maxlength="26"
+              autocomplete="off"
+              placeholder="Ej. Auténtica, radiante, única..."
+              data-quiz-word-input
+              autofocus
+            />
+            <p class="upload-form-error" role="alert" data-quiz-word-error hidden></p>
+            <div class="quiz-word-actions">
+              <button type="button" class="quiz-cta-ghost" data-quiz-word-skip>Omitir y ver puntaje</button>
+              <button type="submit" class="quiz-cta-primary" data-quiz-word-submit>Enviar y ver puntaje</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      const form = root.querySelector<HTMLFormElement>('[data-quiz-word-form]')!;
+      const input = root.querySelector<HTMLInputElement>('[data-quiz-word-input]')!;
+      const errEl = root.querySelector<HTMLElement>('[data-quiz-word-error]')!;
+      const skipBtn = root.querySelector<HTMLButtonElement>('[data-quiz-word-skip]')!;
+      const submitBtn = root.querySelector<HTMLButtonElement>('[data-quiz-word-submit]')!;
+      let busy = false;
+
+      input.addEventListener('input', () => {
+        errEl.hidden = true;
+      });
+
+      skipBtn.addEventListener('click', () => {
+        if (busy) return;
+        showWordStep = false;
+        showSummary = true;
+        render();
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        errEl.hidden = true;
+        const val = input.value.trim();
+        if (!val) {
+          showWordStep = false;
+          showSummary = true;
+          render();
+          return;
+        }
+        busy = true;
+        submitBtn.disabled = true;
+        skipBtn.disabled = true;
+        submitBtn.textContent = 'Guardando...';
+        const res = await onWordSubmit(val);
+        busy = false;
+        if (!res.ok) {
+          errEl.textContent = res.error || 'Escribe una sola palabra válida (sin espacios).';
+          errEl.hidden = false;
+          submitBtn.disabled = false;
+          skipBtn.disabled = false;
+          submitBtn.textContent = 'Enviar y ver puntaje';
+          input.focus();
+          return;
+        }
+        submittedWord = true;
+        showWordStep = false;
+        showSummary = true;
+        render();
+      });
+      return;
+    }
 
     if (showSummary) {
       const result = scoreQuiz(answers, quiz);
@@ -89,7 +186,13 @@ export function mountQuiz(
           <div class="quiz-summary-body">
             <div class="quiz-recap-row" aria-label="Resumen de respuestas">${recapDots}</div>
             <p class="quiz-summary-msg">${escapeHtml(result.tier.message)}</p>
-            <p class="quiz-summary-sync">Tu puntaje ya quedó agregado al mensaje de WhatsApp.</p>
+            <p class="quiz-summary-sync">
+              Tu puntaje ya quedó agregado al mensaje de WhatsApp.${
+                submittedWord
+                  ? ' Tu palabra anónima ya está en <a href="#palabras" class="quiz-words-link">Bettsy en una palabra</a>.'
+                  : ''
+              }
+            </p>
             <div class="quiz-summary-actions">
               <a class="quiz-cta-primary" href="#confirmar">Confirmar en WhatsApp</a>
               <button type="button" class="quiz-cta-ghost" data-quiz-reset>Jugar otra vez</button>
@@ -103,7 +206,9 @@ export function mountQuiz(
           delete answers[key];
         }
         currentIdx = 0;
+        showWordStep = false;
         showSummary = false;
+        submittedWord = false;
         render();
       });
       return;
@@ -205,7 +310,11 @@ export function mountQuiz(
         const delay = reduced ? 120 : 420;
         autoTimer = window.setTimeout(() => {
           if (Object.keys(answers).length === total) {
-            showSummary = true;
+            if (onWordSubmit) {
+              showWordStep = true;
+            } else {
+              showSummary = true;
+            }
             render();
           } else if (currentIdx < total - 1) {
             currentIdx += 1;

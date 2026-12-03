@@ -19,6 +19,7 @@ import { mountReadingProgress } from '../shared/progress';
 import { mountQuiz } from '../shared/quiz';
 import { mountReveal } from '../shared/reveal';
 import { mountRsvp } from '../shared/rsvp';
+import { mountAnonymousWords } from '../shared/words';
 import type { EventContent, ImageManifest } from '../shared/types';
 
 const eventContent = rawEvent as EventContent;
@@ -37,6 +38,13 @@ const rsvpCtrl = mountRsvp(
   eventContent.rsvp,
 );
 
-mountQuiz(document.querySelector<HTMLElement>('[data-quiz-root]'), eventContent.quiz, (result) => {
-  rsvpCtrl.setQuizScore({ correct: result.correct, total: result.total });
-});
+const wordsCtrl = mountAnonymousWords(document.querySelector<HTMLElement>('[data-words-root]'));
+
+mountQuiz(
+  document.querySelector<HTMLElement>('[data-quiz-root]'),
+  eventContent.quiz,
+  (result) => {
+    rsvpCtrl.setQuizScore({ correct: result.correct, total: result.total });
+  },
+  (word) => wordsCtrl.submitWord(word),
+);

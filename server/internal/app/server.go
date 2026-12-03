@@ -147,6 +147,10 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	words, err := newWordStore(cfg.UploadDir)
+	if err != nil {
+		return nil, err
+	}
 
 	logger := cfg.Logger
 	if logger == nil {
@@ -189,6 +193,13 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	})
 	mux.HandleFunc("GET /uploads/", func(w http.ResponseWriter, r *http.Request) {
 		photos.handleServeUpload(w, r)
+	})
+
+	mux.HandleFunc("GET /api/words", func(w http.ResponseWriter, r *http.Request) {
+		words.handleGetWords(w, r)
+	})
+	mux.HandleFunc("POST /api/words", func(w http.ResponseWriter, r *http.Request) {
+		words.handleAddWord(w, r)
 	})
 
 	mux.HandleFunc("GET /rsvp", func(w http.ResponseWriter, r *http.Request) {

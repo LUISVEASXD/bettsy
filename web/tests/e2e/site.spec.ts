@@ -38,7 +38,37 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
   const state = {
     photos: [] as MockPhotoItem[],
     unlocked: false,
+    words: [] as Array<{ id: string; word: string; createdAt: string }>,
   };
+  await page.route('**/api/words', async (routeReq) => {
+    const method = routeReq.request().method();
+    if (method === 'GET') {
+      await routeReq.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ enabled: true, words: state.words }),
+      });
+      return;
+    }
+    if (method === 'POST') {
+      const parsed = JSON.parse(routeReq.request().postData() ?? '{}') as { word?: string };
+      const raw = (parsed.word ?? '').trim();
+      const cap = raw ? raw[0].toUpperCase() + raw.slice(1) : '';
+      const entry = {
+        id: `w-mock-${state.words.length + 1}`,
+        word: cap,
+        createdAt: new Date().toISOString(),
+      };
+      state.words = [entry, ...state.words];
+      await routeReq.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ added: entry, words: state.words }),
+      });
+      return;
+    }
+    await routeReq.continue();
+  });
   await page.route('**/api/photos', async (routeReq) => {
     const method = routeReq.request().method();
     if (method === 'GET') {
@@ -335,7 +365,21 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .click();
   }
 
+  // Optional anonymous one-word step inside the quiz (can be skipped or submitted)
+  await expect(page.locator('[data-quiz-word-step]')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('[data-quiz-word-skip]')).toBeVisible();
+  await page.locator('[data-quiz-word-input]').fill('auténtica');
+  await page.locator('[data-quiz-word-submit]').click();
+
   await expect(page.locator('[data-quiz-score]')).toHaveText('8/8', { timeout: 5000 });
+
+  // Anonymous one-word carousel appears right below #fotos with the submitted anonymous word
+  const fotosSecBox = await page.locator('#fotos').boundingBox();
+  const palabrasSecBox = await page.locator('#palabras').boundingBox();
+  expect(fotosSecBox).toBeTruthy();
+  expect(palabrasSecBox).toBeTruthy();
+  expect(palabrasSecBox!.y).toBeGreaterThan(fotosSecBox!.y);
+  await expect(page.locator('[data-anonymous-word]').first()).toHaveText('Auténtica');
 
   // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');

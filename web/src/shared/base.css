@@ -777,6 +777,149 @@ progress.quiz-progress::-moz-progress-bar {
   border: 1px solid var(--rule);
 }
 
+.quiz-word-form {
+  gap: 1rem;
+}
+
+.quiz-word-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.quiz-word-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.quiz-word-input {
+  max-width: 24rem;
+  font-size: 1.05rem;
+  padding: 0.72rem 0.95rem;
+}
+
+.quiz-word-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding-top: 0.2rem;
+}
+
+.quiz-word-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.quiz-words-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Anonymous One-Word Carousel (below #fotos) */
+.words-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.4rem;
+  padding: 1.15rem 1.35rem;
+  border: 1px dashed rgba(227, 195, 173, 0.25);
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(58, 15, 23, 0.22) 0%, var(--surface, #1c0f12) 78%);
+}
+
+.words-empty-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  max-width: 56ch;
+}
+
+.words-empty-cta {
+  padding: 0.52rem 1.15rem;
+  font-size: 0.84rem;
+}
+
+.words-carousel {
+  position: relative;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.words-track {
+  display: flex;
+  gap: 0.85rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  padding: 0.2rem 0.15rem 0.4rem;
+  scrollbar-width: none;
+}
+
+.words-track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .words-track {
+    scroll-behavior: smooth;
+  }
+}
+
+.words-track.is-few {
+  justify-content: safe center;
+}
+
+.word-slide {
+  flex: 0 0 min(64vw, 224px);
+  scroll-snap-align: center;
+  min-width: 0;
+}
+
+.word-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.45rem;
+  min-height: 126px;
+  padding: 1.15rem 1.2rem;
+  border: 1px solid rgba(227, 195, 173, 0.22);
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(84, 20, 31, 0.36) 0%, #1a0d10 78%);
+  text-align: center;
+}
+
+.word-card-star {
+  color: var(--burgundy-rose, #c46a77);
+  opacity: 0.8;
+}
+
+.word-card-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
+  line-height: 1.12;
+  color: var(--ink, #efe6df);
+  overflow-wrap: anywhere;
+}
+
+.word-card-tag {
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent, #e3c3ad);
+  opacity: 0.68;
+}
+
+@media (min-width: 820px) {
+  .words-controls {
+    top: 38%;
+  }
+}
+
 /* =========================================================
    Redesigned Boutique Editorial RSVP Form (V1, V2, V3)
    ========================================================= */
