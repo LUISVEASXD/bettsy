@@ -267,13 +267,13 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('¿En qué playa se tomó');
     expect(bodyText).not.toContain('¿Qué día celebramos');
     expect(bodyText).not.toContain('looks favoritos');
-    expect(bodyText.toLowerCase()).toContain('la protagonista de la noche');
+    expect(bodyText.toLowerCase()).not.toContain('la protagonista de la noche');
     expect(bodyText).toContain('Llega el estreno de una nueva temporada');
-    expect(bodyText).toContain('el próximo 5 de diciembre cumple 21 años');
+    expect(bodyText).toContain('Bettsy estrena una nueva entrega');
     expect(bodyText).toContain('nueva temporada en la serie de su vida');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
-    expect(bodyText).toContain('mejores deseos a Bettsy');
+    expect(bodyText).toContain('Te esperamos y no olvides desearle tus mejores deseos.');
     expect(bodyText).toContain('¿Tienes fotos con Bettsy?');
     expect(bodyText).toContain('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
     expect(bodyText).toContain('¿Bettsy en una palabra?');
