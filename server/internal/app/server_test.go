@@ -456,11 +456,11 @@ func TestPhotosUploadPinCookiePersistenceAndRateLimit(t *testing.T) {
 	}
 }
 
-func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
+func TestPhotoThreeEditsOwnershipAndDelete(t *testing.T) {
 	h := setupTestHandler(t)
 	pngBytes := makeTestPNG(t, 48, 64)
 
-	// Guest A uploads a photo -> gets pin + owner cookies
+	// Guest A uploads a photo -> gets pin + owner cookies + 3 edits remaining
 	upReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "Primera frase", map[string][]byte{"a.png": pngBytes}, nil, "203.0.113.50")
 	upRec := httptest.NewRecorder()
 	h.ServeHTTP(upRec, upReq)
@@ -475,8 +475,8 @@ func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
 	if err := json.Unmarshal(upRec.Body.Bytes(), &upResp); err != nil {
 		t.Fatalf("unmarshal upload: %v", err)
 	}
-	if len(upResp.Added) != 1 || !upResp.Added[0].CanEdit || !upResp.Added[0].CanDelete {
-		t.Fatalf("expected uploader to have canEdit & canDelete, got %+v", upResp.Added)
+	if len(upResp.Added) != 1 || !upResp.Added[0].CanEdit || upResp.Added[0].EditsLeft != 3 || !upResp.Added[0].CanDelete {
+		t.Fatalf("expected uploader to have canEdit (3 left) & canDelete, got %+v", upResp.Added)
 	}
 	photoID := upResp.Added[0].ID
 	origURL := upResp.Added[0].URL
@@ -511,42 +511,95 @@ func TestPhotoSingleEditOwnershipAndDelete(t *testing.T) {
 		t.Fatalf("expected 403 for non-owner delete, got %d", forbidDelRec.Code)
 	}
 
-	// Guest A edits their photo ONCE (200) -> message & crop updated, name stays IMMUTABLE, canEdit becomes false
-	editReq := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"OtroNombre","lastName":"OtroApellido","message":"Frase editada","cropX":35,"cropY":60,"cropZoom":1.4}`))
-	editReq.Header.Set("Content-Type", "application/json")
-	editReq.RemoteAddr = "203.0.113.50:1234"
+	// Edit #1 (200): message & crop updated, author name & photo URL stay IMMUTABLE, editsLeft=2
+	edit1 := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"OtroNombre","lastName":"OtroApellido","message":"Edicion 1","cropX":35,"cropY":60,"cropZoom":1.4}`))
+	edit1.Header.Set("Content-Type", "application/json")
+	edit1.RemoteAddr = "203.0.113.50:1234"
 	for _, c := range guestACookies {
-		editReq.AddCookie(c)
+		edit1.AddCookie(c)
 	}
-	editRec := httptest.NewRecorder()
-	h.ServeHTTP(editRec, editReq)
-	if editRec.Code != http.StatusOK {
-		t.Fatalf("expected 200 on first edit, got %d: %s", editRec.Code, editRec.Body.String())
+	rec1 := httptest.NewRecorder()
+	h.ServeHTTP(rec1, edit1)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("expected 200 on edit 1, got %d: %s", rec1.Code, rec1.Body.String())
 	}
-	var editResp struct {
+	var resp1 struct {
 		Photo GuestPhotoView `json:"photo"`
 	}
-	if err := json.Unmarshal(editRec.Body.Bytes(), &editResp); err != nil {
-		t.Fatalf("unmarshal edit: %v", err)
+	if err := json.Unmarshal(rec1.Body.Bytes(), &resp1); err != nil {
+		t.Fatalf("unmarshal edit 1: %v", err)
 	}
-	if editResp.Photo.FirstName != "Camila" || editResp.Photo.LastName != "Torres" {
-		t.Fatalf("expected author name to remain immutable, got %s %s", editResp.Photo.FirstName, editResp.Photo.LastName)
+	if resp1.Photo.FirstName != "Camila" || resp1.Photo.LastName != "Torres" || resp1.Photo.URL != origURL {
+		t.Fatalf("expected name & photo URL immutable, got %+v", resp1.Photo)
 	}
-	if editResp.Photo.Message != "Frase editada" || editResp.Photo.CropX != 35 || editResp.Photo.CropY != 60 || editResp.Photo.CropZoom != 1.4 || editResp.Photo.CanEdit || !editResp.Photo.Edited || !editResp.Photo.CanDelete {
-		t.Fatalf("unexpected photo after 1st edit: %+v", editResp.Photo)
+	if resp1.Photo.Message != "Edicion 1" || resp1.Photo.CropX != 35 || resp1.Photo.CropY != 60 || resp1.Photo.CropZoom != 1.4 || !resp1.Photo.CanEdit || resp1.Photo.EditsLeft != 2 {
+		t.Fatalf("unexpected photo after edit 1: %+v", resp1.Photo)
 	}
 
-	// Guest A tries to edit a SECOND time -> rejected (409 Conflict)
-	edit2Req := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"firstName":"Camila","lastName":"Torres","message":"Segundo intento"}`))
-	edit2Req.Header.Set("Content-Type", "application/json")
-	edit2Req.RemoteAddr = "203.0.113.50:1234"
+	// Edit #2 (200) via multipart trying to attach a replacement photo -> photo file MUST be ignored (URL unchanged), editsLeft=1
+	var mpBuf bytes.Buffer
+	mw := multipart.NewWriter(&mpBuf)
+	_ = mw.WriteField("message", "Edicion 2")
+	_ = mw.WriteField("cropX", "40")
+	_ = mw.WriteField("cropY", "30")
+	_ = mw.WriteField("cropZoom", "1.2")
+	part, _ := mw.CreateFormFile("photo", "other.png")
+	_, _ = part.Write(makeTestPNG(t, 80, 80))
+	_ = mw.Close()
+	edit2 := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, &mpBuf)
+	edit2.Header.Set("Content-Type", mw.FormDataContentType())
+	edit2.RemoteAddr = "203.0.113.50:1234"
 	for _, c := range guestACookies {
-		edit2Req.AddCookie(c)
+		edit2.AddCookie(c)
 	}
-	edit2Rec := httptest.NewRecorder()
-	h.ServeHTTP(edit2Rec, edit2Req)
-	if edit2Rec.Code != http.StatusConflict {
-		t.Fatalf("expected 409 on second edit, got %d: %s", edit2Rec.Code, edit2Rec.Body.String())
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, edit2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("expected 200 on edit 2, got %d: %s", rec2.Code, rec2.Body.String())
+	}
+	var resp2 struct {
+		Photo GuestPhotoView `json:"photo"`
+	}
+	if err := json.Unmarshal(rec2.Body.Bytes(), &resp2); err != nil {
+		t.Fatalf("unmarshal edit 2: %v", err)
+	}
+	if resp2.Photo.URL != origURL || resp2.Photo.EditsLeft != 1 || !resp2.Photo.CanEdit {
+		t.Fatalf("expected photo URL immutable and editsLeft=1 after edit 2, got %+v", resp2.Photo)
+	}
+
+	// Edit #3 (200) -> last allowed edit, canEdit becomes false & editsLeft=0
+	edit3 := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"message":"Edicion 3"}`))
+	edit3.Header.Set("Content-Type", "application/json")
+	edit3.RemoteAddr = "203.0.113.50:1234"
+	for _, c := range guestACookies {
+		edit3.AddCookie(c)
+	}
+	rec3 := httptest.NewRecorder()
+	h.ServeHTTP(rec3, edit3)
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("expected 200 on edit 3, got %d: %s", rec3.Code, rec3.Body.String())
+	}
+	var resp3 struct {
+		Photo GuestPhotoView `json:"photo"`
+	}
+	if err := json.Unmarshal(rec3.Body.Bytes(), &resp3); err != nil {
+		t.Fatalf("unmarshal edit 3: %v", err)
+	}
+	if resp3.Photo.CanEdit || resp3.Photo.EditsLeft != 0 || !resp3.Photo.Edited || !resp3.Photo.CanDelete {
+		t.Fatalf("expected canEdit=false & editsLeft=0 after 3rd edit, got %+v", resp3.Photo)
+	}
+
+	// Edit #4 -> rejected (409 Conflict)
+	edit4 := httptest.NewRequest(http.MethodPatch, "/api/photos/"+photoID, strings.NewReader(`{"message":"Cuarto intento"}`))
+	edit4.Header.Set("Content-Type", "application/json")
+	edit4.RemoteAddr = "203.0.113.50:1234"
+	for _, c := range guestACookies {
+		edit4.AddCookie(c)
+	}
+	rec4 := httptest.NewRecorder()
+	h.ServeHTTP(rec4, edit4)
+	if rec4.Code != http.StatusConflict {
+		t.Fatalf("expected 409 on 4th edit, got %d: %s", rec4.Code, rec4.Body.String())
 	}
 
 	// Guest A deletes their photo -> 200 and /uploads/<file> returns 404

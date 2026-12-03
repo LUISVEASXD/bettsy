@@ -39,7 +39,7 @@ const (
 	maxImagePixels      = 36_000_000 // ~6000x6000 anti-decompression-bomb guard
 	maxNameRunes        = 40
 	maxMessageRunes     = 280
-	maxPhotoEdits       = 1
+	maxPhotoEdits       = 3
 )
 
 var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.jpg$`)
@@ -76,6 +76,7 @@ type GuestPhotoView struct {
 	Height     int     `json:"height"`
 	UploadedAt string  `json:"uploadedAt"`
 	CanEdit    bool    `json:"canEdit"`
+	EditsLeft  int     `json:"editsLeft,omitempty"`
 	CanDelete  bool    `json:"canDelete"`
 	Edited     bool    `json:"edited,omitempty"`
 }
@@ -318,6 +319,10 @@ func canManageWith(unlocked bool, ownerHash string, p GuestPhoto) bool {
 
 func toPhotoView(p GuestPhoto, unlocked bool, ownerHash string) GuestPhotoView {
 	manage := canManageWith(unlocked, ownerHash, p)
+	editsLeft := 0
+	if manage && p.EditCount < maxPhotoEdits {
+		editsLeft = maxPhotoEdits - p.EditCount
+	}
 	cx, cy, cz := p.CropX, p.CropY, p.CropZoom
 	if cz < 1 {
 		cx, cy, cz = 50, 22, 1
@@ -336,7 +341,8 @@ func toPhotoView(p GuestPhoto, unlocked bool, ownerHash string) GuestPhotoView {
 		Width:      p.Width,
 		Height:     p.Height,
 		UploadedAt: p.UploadedAt,
-		CanEdit:    manage && p.EditCount < maxPhotoEdits,
+		CanEdit:    editsLeft > 0,
+		EditsLeft:  editsLeft,
 		CanDelete:  manage,
 		Edited:     p.EditCount > 0,
 	}
@@ -794,15 +800,14 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	var rawMessage string
 	var hasCrop bool
 	var reqCropX, reqCropY, reqCropZoom float64
-	var newJPEG []byte
-	var newW, newH int
 
+	// Only message and 4:5 crop are editable (author name and uploaded photo file are immutable)
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.HasPrefix(ct, "multipart/form-data") {
-		r.Body = http.MaxBytesReader(w, r.Body, maxSingleFileBytes+(1<<20))
-		if err := r.ParseMultipartForm(8 << 20); err != nil {
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
-				"error": "La imagen supera el tamaño máximo permitido (12 MB).",
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "Datos de edición inválidos.",
 			})
 			return
 		}
@@ -822,37 +827,6 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 				reqCropX, reqCropY, reqCropZoom = sanitizeCrop(cx, cy, cz)
 				hasCrop = true
 			}
-		}
-
-		files := r.MultipartForm.File["photo"]
-		if len(files) == 0 {
-			files = r.MultipartForm.File["photos"]
-		}
-		if len(files) > 0 {
-			fh := files[0]
-			if fh.Size > maxSingleFileBytes {
-				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
-					"error": "La nueva foto supera los 12 MB permitidos.",
-				})
-				return
-			}
-			f, err := fh.Open()
-			if err != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No se pudo leer la nueva foto."})
-				return
-			}
-			rawBytes, readErr := io.ReadAll(io.LimitReader(f, maxSingleFileBytes+1))
-			_ = f.Close()
-			if readErr != nil || int64(len(rawBytes)) > maxSingleFileBytes {
-				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "La nueva foto supera los 12 MB permitidos."})
-				return
-			}
-			cleanBytes, wPx, hPx, imgErr := decodeAndSanitizeJPEG(rawBytes)
-			if imgErr != nil {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": imgErr.Error()})
-				return
-			}
-			newJPEG, newW, newH = cleanBytes, wPx, hPx
 		}
 	} else {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
@@ -877,7 +851,7 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Author FirstName and LastName are immutable after upload
+	// Author FirstName, LastName, and photo file are immutable after upload
 	message := sanitizeGuestMessage(rawMessage)
 	ownerHash := ps.requestOwnerHash(r)
 
@@ -902,24 +876,8 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	if target.EditCount >= maxPhotoEdits {
 		ps.mu.Unlock()
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "Esta foto ya usó su única edición permitida."})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Esta foto ya usó sus 3 ediciones permitidas."})
 		return
-	}
-
-	oldFilename := ""
-	if len(newJPEG) > 0 {
-		stamp := time.Now().UTC().Format("20060102_150405")
-		newFilename := fmt.Sprintf("%s_%s_%s_%s.jpg", stamp, slugifyASCII(target.LastName), slugifyASCII(target.FirstName), randomHex(4))
-		if err := os.WriteFile(filepath.Join(ps.photosDir, newFilename), newJPEG, 0o640); err != nil {
-			ps.mu.Unlock()
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudo guardar la nueva fotografía."})
-			return
-		}
-		oldFilename = target.Filename
-		target.Filename = newFilename
-		target.URL = "/uploads/" + newFilename
-		target.Width = newW
-		target.Height = newH
 	}
 
 	target.Message = message
@@ -942,9 +900,6 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	if saveErr != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "No se pudieron guardar los cambios."})
 		return
-	}
-	if oldFilename != "" && safePhotoFilenameRe.MatchString(oldFilename) {
-		_ = os.Remove(filepath.Join(ps.photosDir, oldFilename))
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{

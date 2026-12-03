@@ -28,6 +28,7 @@ export interface LightboxController {
     message?: string;
     width?: number;
     height?: number;
+    crop?: { x: number; y: number; zoom: number };
     deferLightDismiss?: boolean;
   }): void;
 }
@@ -121,7 +122,17 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     if (opts.height) img.height = opts.height;
     img.decoding = 'async';
     img.className = 'lightbox-img';
-    mediaHost.appendChild(img);
+    if (opts.crop) {
+      const frame = document.createElement('div');
+      frame.className = 'lightbox-crop-frame';
+      img.style.setProperty('--crop-x', `${opts.crop.x}%`);
+      img.style.setProperty('--crop-y', `${opts.crop.y}%`);
+      img.style.setProperty('--crop-zoom', String(opts.crop.zoom));
+      frame.appendChild(img);
+      mediaHost.appendChild(frame);
+    } else {
+      mediaHost.appendChild(img);
+    }
 
     titleEl.textContent = opts.title;
     const cleanMsg = opts.message?.trim() ?? '';

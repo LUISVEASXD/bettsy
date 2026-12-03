@@ -29,6 +29,7 @@ interface MockPhotoItem {
   height: number;
   uploadedAt: string;
   canEdit?: boolean;
+  editsLeft?: number;
   canDelete?: boolean;
   edited?: boolean;
 }
@@ -80,6 +81,7 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           height: 1170,
           uploadedAt: now,
           canEdit: true,
+          editsLeft: 3,
           canDelete: true,
         },
         {
@@ -95,6 +97,7 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
           height: 640,
           uploadedAt: now,
           canEdit: true,
+          editsLeft: 3,
           canDelete: true,
         },
       ];
@@ -131,11 +134,13 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
     if (method === 'PATCH') {
       const target = state.photos.find((p) => p.id === id);
       if (target) {
-        target.message = 'Frase editada una vez';
+        target.message = 'Frase editada';
         target.cropX = 32;
         target.cropY = 48;
         target.cropZoom = 1.45;
-        target.canEdit = false;
+        const left = Math.max(0, (target.editsLeft ?? 3) - 1);
+        target.editsLeft = left;
+        target.canEdit = left > 0;
         target.edited = true;
       }
       await routeReq.fulfill({
@@ -221,11 +226,15 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('Capítulos');
     expect(bodyText).not.toContain('Su mundo');
     expect(bodyText).not.toContain('Postales');
-    expect(bodyText).not.toContain('5 de diciembre');
+    expect(bodyText).not.toContain('Sábado 5 de diciembre');
     expect(bodyText).not.toContain('8:00 p. m.');
+    expect(bodyText).toContain('21 años');
+    expect(bodyText).toContain('5 de diciembre');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
+    expect(bodyText).toContain('buenos deseos');
     expect(bodyText).toContain('Fotos con Bettsy');
+    expect(bodyText).toContain('Comparte tus momentos junto a Bettsy.');
     expect(bodyText).toContain('El álbum espera su primera foto');
 
     const rawHtml = await page.content();
@@ -402,26 +411,27 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(firstCard.locator('[data-flip-message]')).toContainText('noche inolvidable');
   await expect(dialog).toBeHidden();
 
-  // Single-use Edit on own flipped card: author name is locked (no editable name inputs), cropper works, and Edit button disappears afterwards
+  // Up to 3 edits on own flipped card: author name & photo file are locked (no name or file inputs), cropper works, and counter decrements 3 -> 2
+  await expect(firstCard.locator('[data-photo-edit]')).toContainText('Editar (3)');
   await firstCard.locator('[data-photo-edit]').click();
   const editDlg = page.locator('dialog[aria-labelledby="edit-photo-title"]');
   await expect(editDlg).toBeVisible();
-  await expect(editDlg.locator('input[name="firstName"], input[name="lastName"]')).toHaveCount(0);
+  await expect(editDlg.locator('input[name="firstName"], input[name="lastName"], input[type="file"]')).toHaveCount(0);
   await expect(editDlg.locator('[data-edit-author]')).toHaveText('Camila Torres');
   await editDlg.locator('[data-edit-crop]').click();
   await expect(cropDlg).toBeVisible();
   await cropDlg.locator('[data-crop-apply]').click();
   await expect(cropDlg).toBeHidden();
-  await editDlg.locator('[data-edit-message]').fill('Frase editada una vez');
+  await editDlg.locator('[data-edit-message]').fill('Frase editada');
   await editDlg.locator('[data-edit-submit]').click();
   await expect(editDlg).toBeHidden();
 
   const updatedFirstCard = page.locator('[data-flip-card]').first();
   await updatedFirstCard.locator('[data-flip-front]').click();
-  await expect(updatedFirstCard.locator('[data-flip-message]')).toContainText('Frase editada una vez');
-  await expect(updatedFirstCard.locator('[data-photo-edit]')).toHaveCount(0);
+  await expect(updatedFirstCard.locator('[data-flip-message]')).toContainText('Frase editada');
+  await expect(updatedFirstCard.locator('[data-photo-edit]')).toContainText('Editar (2)');
 
-  // Flip back to front and verify press-and-hold (>=420ms) enlarges the full photo in the lightbox with unclipped bottom caption & zero scrollbars
+  // Flip back to front and verify press-and-hold (>=420ms) enlarges with the saved 4:5 crop applied, unclipped bottom caption & zero scrollbars
   await updatedFirstCard.locator('[data-flip-return]').click();
   await expect(updatedFirstCard).not.toHaveClass(/is-flipped/);
   await page.waitForTimeout(550);
@@ -432,6 +442,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.waitForTimeout(520);
   await page.mouse.up();
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.lightbox-crop-frame')).toBeVisible();
   const lbCheck = await page.evaluate(() => {
     const d = document.querySelector('dialog.lightbox-dialog') as HTMLElement | null;
     const cap = document.querySelector('#lightbox-caption') as HTMLElement | null;
@@ -446,6 +457,9 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(lbCheck).toEqual({ captionInside: true, noVerticalScroll: true });
   await dialog.locator('.lightbox-close').click();
   await expect(dialog).toBeHidden();
+
+  // Green status banner auto-dismisses cleanly on its own
+  await expect(page.locator('[data-photos-banner]')).toBeHidden({ timeout: 6500 });
 
   // Delete one own photo via confirmation dialog -> count drops from 2 to 1
   await updatedFirstCard.locator('[data-flip-front]').click();
