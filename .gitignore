@@ -4,7 +4,7 @@
 !.env.example
 
 # Raw uncropped camera originals (only web/public/img/ stripped WebP/JPG are tracked)
-img/
+/img/
 
 # Dependencies & virtualenvs
 node_modules/

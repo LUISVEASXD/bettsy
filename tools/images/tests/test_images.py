@@ -58,7 +58,7 @@ def test_manifest_matches_event_photos_and_variants_exist() -> None:
 
 
 def test_no_exif_metadata_in_generated_images() -> None:
-    files = list(OUT_IMG_DIR.glob("*.jpg")) + list(OUT_IMG_DIR.glob("*.webp"))
+    files = list(OUT_IMG_DIR.rglob("*.jpg")) + list(OUT_IMG_DIR.rglob("*.webp"))
     assert len(files) >= 14
 
     for path in files:
@@ -66,6 +66,16 @@ def test_no_exif_metadata_in_generated_images() -> None:
             assert img.width <= 1920, f"{path.name} exceeds max width"
             exif = img.getexif()
             assert len(exif) == 0, f"EXIF leaked in {path.name}: {dict(exif)}"
+
+    event = _load_json(CONTENT_PATH)
+    public_dir = ROOT / "web" / "public"
+    for moment in event["quiz"].get("moments", []):
+        assert (public_dir / moment["image"]).exists(), f"Missing {moment['image']}"
+        assert (public_dir / moment["fallback"]).exists(), f"Missing {moment['fallback']}"
+    finale = event["quiz"].get("finaleVideo")
+    if finale:
+        assert (public_dir / finale["src"]).exists(), f"Missing {finale['src']}"
+        assert (public_dir / finale["poster"]).exists(), f"Missing {finale['poster']}"
 
 
 def test_cutout_has_alpha_and_transparency() -> None:

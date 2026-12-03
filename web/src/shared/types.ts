@@ -37,11 +37,31 @@ export interface QuizResultTier {
   message: string;
 }
 
+export interface QuizMoment {
+  id: string;
+  title: string;
+  image: string;
+  fallback: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface QuizFinaleVideo {
+  src: string;
+  poster: string;
+  title: string;
+  width: number;
+  height: number;
+}
+
 export interface QuizData {
   title: string;
   subtitle: string;
   questions: QuizQuestion[];
   results: QuizResultTier[];
+  moments?: QuizMoment[];
+  finaleVideo?: QuizFinaleVideo;
 }
 
 export interface PhotoMeta {

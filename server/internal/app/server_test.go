@@ -686,3 +686,112 @@ func TestAnonymousWordsPersistenceAndValidation(t *testing.T) {
 		t.Fatalf("expected persisted word in GET /api/words, got %s", rec2.Body.String())
 	}
 }
+
+func TestVideoUploadRangeServingAndRejection(t *testing.T) {
+	h := setupTestHandler(t)
+
+	// Minimal valid ISO BMFF MP4 header + payload and EBML WebM header
+	fakeMP4 := []byte{
+		0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm',
+		0x00, 0x00, 0x02, 0x00, 'i', 's', 'o', 'm', 'm', 'p', '4', '1',
+		0x00, 0x00, 0x00, 0x08, 'f', 'r', 'e', 'e',
+	}
+	fakeWebM := []byte{
+		0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84,
+		'w', 'e', 'b', 'm', 0x42, 0x87, 0x81, 0x02,
+	}
+
+	// 1) Reject spoofed .mp4 containing HTML/script payload
+	spoofReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "", map[string][]byte{
+		"bad.mp4": []byte("<script>alert(1)</script>"),
+	}, nil, "203.0.113.90")
+	spoofRec := httptest.NewRecorder()
+	h.ServeHTTP(spoofRec, spoofReq)
+	if spoofRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for spoofed mp4, got %d: %s", spoofRec.Code, spoofRec.Body.String())
+	}
+
+	// 2) Upload valid MP4 + WebM videos
+	upReq := buildPhotoUploadReq(t, "Camila", "Torres", "4242", "Recuerdo en video", map[string][]byte{
+		"clip.mp4":  fakeMP4,
+		"clip.webm": fakeWebM,
+	}, nil, "203.0.113.91")
+	upRec := httptest.NewRecorder()
+	h.ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 for valid video upload, got %d: %s", upRec.Code, upRec.Body.String())
+	}
+	cookies := upRec.Result().Cookies()
+
+	var resp struct {
+		Added []GuestPhotoView `json:"added"`
+	}
+	if err := json.Unmarshal(upRec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal video upload: %v", err)
+	}
+	if len(resp.Added) != 2 {
+		t.Fatalf("expected 2 uploaded videos, got %d", len(resp.Added))
+	}
+	var mp4Item GuestPhotoView
+	for _, item := range resp.Added {
+		if item.MediaType != "video" {
+			t.Fatalf("expected mediaType video, got %+v", item)
+		}
+		if strings.HasSuffix(item.URL, ".mp4") {
+			mp4Item = item
+		}
+	}
+	if mp4Item.URL == "" {
+		t.Fatalf("expected an .mp4 upload in %+v", resp.Added)
+	}
+
+	// 3) Serve video with HTTP Range request (206 Partial Content, video/mp4, no gzip)
+	rangeReq := httptest.NewRequest(http.MethodGet, mp4Item.URL, nil)
+	rangeReq.Header.Set("Range", "bytes=0-11")
+	rangeReq.Header.Set("Accept-Encoding", "gzip")
+	rangeRec := httptest.NewRecorder()
+	h.ServeHTTP(rangeRec, rangeReq)
+	if rangeRec.Code != http.StatusPartialContent {
+		t.Fatalf("expected 206 Partial Content for video range request, got %d", rangeRec.Code)
+	}
+	if ct := rangeRec.Header().Get("Content-Type"); ct != "video/mp4" {
+		t.Fatalf("expected video/mp4 Content-Type, got %q", ct)
+	}
+	if ce := rangeRec.Header().Get("Content-Encoding"); ce != "" {
+		t.Fatalf("expected uncompressed video stream, got Content-Encoding=%q", ce)
+	}
+	if rangeRec.Body.Len() != 12 {
+		t.Fatalf("expected 12 bytes in range response, got %d", rangeRec.Body.Len())
+	}
+
+	// 4) Owner can edit video message and delete the video file
+	editReq := httptest.NewRequest(http.MethodPatch, "/api/photos/"+mp4Item.ID, strings.NewReader(`{"message":"Nuevo mensaje de video"}`))
+	editReq.Header.Set("Content-Type", "application/json")
+	editReq.RemoteAddr = "203.0.113.91:1234"
+	for _, c := range cookies {
+		editReq.AddCookie(c)
+	}
+	editRec := httptest.NewRecorder()
+	h.ServeHTTP(editRec, editReq)
+	if editRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 editing video message, got %d: %s", editRec.Code, editRec.Body.String())
+	}
+
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/photos/"+mp4Item.ID, nil)
+	delReq.RemoteAddr = "203.0.113.91:1234"
+	for _, c := range cookies {
+		delReq.AddCookie(c)
+	}
+	delRec := httptest.NewRecorder()
+	h.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 deleting video, got %d: %s", delRec.Code, delRec.Body.String())
+	}
+
+	goneReq := httptest.NewRequest(http.MethodGet, mp4Item.URL, nil)
+	goneRec := httptest.NewRecorder()
+	h.ServeHTTP(goneRec, goneReq)
+	if goneRec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after deleting video, got %d", goneRec.Code)
+	}
+}

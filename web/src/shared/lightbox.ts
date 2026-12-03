@@ -31,6 +31,13 @@ export interface LightboxController {
     crop?: { x: number; y: number; zoom: number };
     deferLightDismiss?: boolean;
   }): void;
+  openVideo(opts: {
+    src: string;
+    title: string;
+    caption: string;
+    message?: string;
+    deferLightDismiss?: boolean;
+  }): void;
 }
 
 export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): LightboxController {
@@ -69,8 +76,18 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
   const captionEl = dialog.querySelector<HTMLElement>('#lightbox-caption')!;
   const titleEl = dialog.querySelector<HTMLElement>('[data-lightbox-title]')!;
 
+  const stopActiveVideos = () => {
+    mediaHost.querySelectorAll('video').forEach((v) => {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    });
+  };
+
   dialog.addEventListener('close', () => {
     dialog.returnValue = '';
+    stopActiveVideos();
+    mediaHost.innerHTML = '';
   });
 
   const openPhoto = (slug: string) => {
@@ -164,6 +181,48 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     }
   };
 
+  const openVideo: LightboxController['openVideo'] = (opts) => {
+    stopActiveVideos();
+    mediaHost.innerHTML = '';
+    const video = document.createElement('video');
+    video.src = opts.src;
+    video.controls = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.className = 'lightbox-video';
+    mediaHost.appendChild(video);
+
+    titleEl.textContent = opts.title;
+    const cleanMsg = opts.message?.trim() ?? '';
+    if (cleanMsg) {
+      messageEl.textContent = `“${cleanMsg}”`;
+      messageEl.hidden = false;
+    } else {
+      messageEl.textContent = '';
+      messageEl.hidden = true;
+    }
+    captionEl.textContent = opts.caption;
+
+    if (opts.deferLightDismiss) {
+      dialog.setAttribute('closedby', 'closerequest');
+      const restoreLightDismiss = () => {
+        window.setTimeout(() => {
+          dialog.setAttribute('closedby', 'any');
+        }, 60);
+      };
+      window.addEventListener('pointerup', restoreLightDismiss, { once: true });
+      window.addEventListener('pointercancel', restoreLightDismiss, { once: true });
+    } else {
+      dialog.setAttribute('closedby', 'any');
+    }
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    void video.play().catch(() => {});
+  };
+
   triggers.forEach((el) => {
     el.addEventListener('click', () => {
       const slug = el.dataset.lightboxSlug;
@@ -171,5 +230,5 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     });
   });
 
-  return { openImage };
+  return { openImage, openVideo };
 }

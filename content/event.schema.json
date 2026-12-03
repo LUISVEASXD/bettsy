@@ -100,6 +100,35 @@
               "message": { "type": "string", "minLength": 1 }
             }
           }
+        },
+        "moments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "image", "fallback", "alt", "width", "height"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+              "title": { "type": "string", "minLength": 1 },
+              "image": { "type": "string", "minLength": 1 },
+              "fallback": { "type": "string", "minLength": 1 },
+              "alt": { "type": "string", "minLength": 3 },
+              "width": { "type": "integer", "minimum": 16 },
+              "height": { "type": "integer", "minimum": 16 }
+            }
+          }
+        },
+        "finaleVideo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["src", "poster", "title", "width", "height"],
+          "properties": {
+            "src": { "type": "string", "minLength": 1 },
+            "poster": { "type": "string", "minLength": 1 },
+            "title": { "type": "string", "minLength": 1 },
+            "width": { "type": "integer", "minimum": 16 },
+            "height": { "type": "integer", "minimum": 16 }
+          }
         }
       }
     },

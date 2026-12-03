@@ -92,7 +92,79 @@
         "label": "VIP oficial de Bettsy",
         "message": "Seis de seis sin dudar. Conoces de memoria a la cumpleañera; nos vemos en Santa Birra."
       }
-    ]
+    ],
+    "moments": [
+      {
+        "id": "bettsy-chiquita",
+        "title": "Bettsy chiquita",
+        "image": "img/quiz/bettsy-chiquita.webp",
+        "fallback": "img/quiz/bettsy-chiquita.jpg",
+        "alt": "Foto de Bettsy de niña posando sonriente",
+        "width": 579,
+        "height": 900
+      },
+      {
+        "id": "bettsy-graduada-chiquita",
+        "title": "Bettsy graduada chiquita",
+        "image": "img/quiz/bettsy-graduada-chiquita.webp",
+        "fallback": "img/quiz/bettsy-graduada-chiquita.jpg",
+        "alt": "Bettsy de niña con birrete y vestido blanco de graduación",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-pantanal",
+        "title": "Bettsy Pantanal",
+        "image": "img/quiz/bettsy-pantanal.webp",
+        "fallback": "img/quiz/bettsy-pantanal.jpg",
+        "alt": "Bettsy sonriendo en el cartel del Zoo El Pantanal",
+        "width": 540,
+        "height": 900
+      },
+      {
+        "id": "bettsy-scout",
+        "title": "Bettsy scout",
+        "image": "img/quiz/bettsy-scout.webp",
+        "fallback": "img/quiz/bettsy-scout.jpg",
+        "alt": "Bettsy con uniforme scout sosteniendo el banderín SMASH",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-playera",
+        "title": "Bettsy playera",
+        "image": "img/quiz/bettsy-playera.webp",
+        "fallback": "img/quiz/bettsy-playera.jpg",
+        "alt": "Silueta de Bettsy posando frente al atardecer en la playa",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-playera-2",
+        "title": "Bettsy playera 2",
+        "image": "img/quiz/bettsy-playera-2.webp",
+        "fallback": "img/quiz/bettsy-playera-2.jpg",
+        "alt": "Bettsy sonriendo en lancha en altamar",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-rie",
+        "title": "Bettsy ríe",
+        "image": "img/quiz/bettsy-rie.webp",
+        "fallback": "img/quiz/bettsy-rie.jpg",
+        "alt": "Bettsy riendo apoyada en la baranda de una escalera",
+        "width": 900,
+        "height": 506
+      }
+    ],
+    "finaleVideo": {
+      "src": "media/quiz-finale.mp4",
+      "poster": "media/quiz-finale-poster.webp",
+      "title": "Un detalle de Bettsy",
+      "width": 478,
+      "height": 850
+    }
   },
   "photos": [
     {

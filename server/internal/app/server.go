@@ -36,6 +36,7 @@ type Config struct {
 
 const cspHeader = "default-src 'self'; " +
 	"img-src 'self' data: blob:; " +
+	"media-src 'self' blob:; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"script-src 'self'; " +
 	"font-src 'self' data:; " +
@@ -241,7 +242,8 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		}
 		cleanPath := path.Clean("/" + r.URL.Path)
 		if strings.HasPrefix(cleanPath, "/assets/") ||
-			strings.HasPrefix(cleanPath, "/img/") {
+			strings.HasPrefix(cleanPath, "/img/") ||
+			strings.HasPrefix(cleanPath, "/media/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else if strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(cleanPath, ".html") {
 			w.Header().Set("Cache-Control", "no-cache")
@@ -453,7 +455,10 @@ func (gw *gzipResponseWriter) Close() error {
 
 func gzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if r.Header.Get("Range") != "" ||
+			strings.HasPrefix(r.URL.Path, "/uploads/") ||
+			strings.HasPrefix(r.URL.Path, "/media/") ||
+			!strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 			next.ServeHTTP(w, r)
 			return
 		}

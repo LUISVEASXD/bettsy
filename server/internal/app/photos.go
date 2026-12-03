@@ -32,8 +32,9 @@ const (
 	pinCookieName       = "bettsy_album_pin"
 	ownerCookieName     = "bettsy_album_owner"
 	pinCookieMaxAgeSecs = 30 * 24 * 60 * 60 // 30 days persistent across browser restarts
-	maxUploadBodyBytes  = 25 << 20          // 25 MiB per request
-	maxSingleFileBytes  = 12 << 20          // 12 MiB per file
+	maxUploadBodyBytes  = 80 << 20          // 80 MiB per request (supports phone videos)
+	maxSingleFileBytes  = 12 << 20          // 12 MiB per image
+	maxSingleVideoBytes = 50 << 20          // 50 MiB per video
 	maxFilesPerRequest  = 8
 	maxStoredPhotos     = 500
 	maxImagePixels      = 36_000_000 // ~6000x6000 anti-decompression-bomb guard
@@ -42,14 +43,66 @@ const (
 	maxPhotoEdits       = 3
 )
 
-var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.jpg$`)
+var safePhotoFilenameRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|mp4|webm|mov)$`)
 
-// GuestPhoto represents a validated photo persisted in photos.json.
+func inferMediaTypeFromFilename(name string) string {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".mp4", ".webm", ".mov":
+		return "video"
+	default:
+		return "image"
+	}
+}
+
+func contentTypeForUpload(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".mp4":
+		return "video/mp4"
+	case ".webm":
+		return "video/webm"
+	case ".mov":
+		return "video/quicktime"
+	default:
+		return "image/jpeg"
+	}
+}
+
+func detectSafeVideo(header []byte) (string, bool) {
+	// ISO BMFF container (MP4, M4V, MOV, 3GP) — explicitly excludes HEIC/AVIF still images
+	if len(header) >= 12 && string(header[4:8]) == "ftyp" {
+		brand := string(header[8:12])
+		switch brand {
+		case "qt  ":
+			return ".mov", true
+		case "isom", "iso2", "iso3", "iso4", "iso5", "iso6",
+			"mp41", "mp42", "M4V ", "M4VH", "M4VP", "avc1",
+			"3gp4", "3gp5", "3gp6", "3gp7", "3g2a", "dash", "MSNV", "f4v ", "XAVC":
+			return ".mp4", true
+		}
+		return "", false
+	}
+	// EBML / WebM container
+	if len(header) >= 16 &&
+		header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3 {
+		checkLen := len(header)
+		if checkLen > 64 {
+			checkLen = 64
+		}
+		if bytes.Contains(bytes.ToLower(header[:checkLen]), []byte("webm")) {
+			return ".webm", true
+		}
+	}
+	return "", false
+}
+
+// GuestPhoto represents a validated photo or video persisted in photos.json.
 type GuestPhoto struct {
 	ID         string  `json:"id"`
 	FirstName  string  `json:"firstName"`
 	LastName   string  `json:"lastName"`
 	Message    string  `json:"message,omitempty"`
+	MediaType  string  `json:"mediaType,omitempty"`
 	CropX      float64 `json:"cropX"`
 	CropY      float64 `json:"cropY"`
 	CropZoom   float64 `json:"cropZoom"`
@@ -68,6 +121,7 @@ type GuestPhotoView struct {
 	FirstName  string  `json:"firstName"`
 	LastName   string  `json:"lastName"`
 	Message    string  `json:"message,omitempty"`
+	MediaType  string  `json:"mediaType"`
 	CropX      float64 `json:"cropX"`
 	CropY      float64 `json:"cropY"`
 	CropZoom   float64 `json:"cropZoom"`
@@ -251,6 +305,9 @@ func (ps *photoStore) loadIndex() error {
 		}
 		p.Filename = fname
 		p.URL = "/uploads/" + fname
+		if p.MediaType == "" {
+			p.MediaType = inferMediaTypeFromFilename(fname)
+		}
 		filtered = append(filtered, p)
 	}
 	ps.photos = filtered
@@ -329,11 +386,16 @@ func toPhotoView(p GuestPhoto, unlocked bool, ownerHash string) GuestPhotoView {
 	} else {
 		cx, cy, cz = sanitizeCrop(cx, cy, cz)
 	}
+	mediaType := p.MediaType
+	if mediaType == "" {
+		mediaType = inferMediaTypeFromFilename(p.Filename)
+	}
 	return GuestPhotoView{
 		ID:         p.ID,
 		FirstName:  p.FirstName,
 		LastName:   p.LastName,
 		Message:    p.Message,
+		MediaType:  mediaType,
 		CropX:      cx,
 		CropY:      cy,
 		CropZoom:   cz,
@@ -564,9 +626,9 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBodyBytes)
-	if err := r.ParseMultipartForm(16 << 20); err != nil {
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
-			"error": "El conjunto de fotos supera el límite permitido (máx. 25 MB por envío).",
+			"error": "El envío supera el límite permitido (máx. 80 MB en total y 50 MB por video).",
 		})
 		return
 	}
@@ -625,13 +687,13 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 	}
 	if len(files) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "Selecciona al menos una foto para subir.",
+			"error": "Selecciona al menos una foto o video para subir.",
 		})
 		return
 	}
 	if len(files) > maxFilesPerRequest {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": fmt.Sprintf("Puedes subir hasta %d fotos por vez.", maxFilesPerRequest),
+			"error": fmt.Sprintf("Puedes subir hasta %d archivos por vez.", maxFilesPerRequest),
 		})
 		return
 	}
@@ -653,43 +715,138 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 		_ = json.Unmarshal([]byte(rawCrops), &submittedCrops)
 	}
 
-	type preparedPhoto struct {
-		meta  GuestPhoto
-		bytes []byte
+	type preparedMedia struct {
+		meta     GuestPhoto
+		bytes    []byte
+		tempPath string
 	}
-	prepared := make([]preparedPhoto, 0, len(files))
+	prepared := make([]preparedMedia, 0, len(files))
+	cleanupTemps := func() {
+		for _, item := range prepared {
+			if item.tempPath != "" {
+				_ = os.Remove(item.tempPath)
+			}
+		}
+	}
+
 	now := time.Now().UTC()
 	stamp := now.Format("20060102_150405")
 	lastSlug := slugifyASCII(lastName)
 	firstSlug := slugifyASCII(firstName)
 
 	for idx, fh := range files {
+		f, err := fh.Open()
+		if err != nil {
+			cleanupTemps()
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "No se pudo leer uno de los archivos seleccionados.",
+			})
+			return
+		}
+
+		sniff := make([]byte, 512)
+		nSniff, sniffErr := io.ReadFull(f, sniff)
+		if sniffErr != nil && !errors.Is(sniffErr, io.EOF) && !errors.Is(sniffErr, io.ErrUnexpectedEOF) {
+			_ = f.Close()
+			cleanupTemps()
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": fmt.Sprintf("No se pudo leer el archivo #%d.", idx+1),
+			})
+			return
+		}
+		sniff = sniff[:nSniff]
+
+		token := randomHex(4)
+		id := fmt.Sprintf("%s_%s_%s_%s", stamp, lastSlug, firstSlug, token)
+
+		if videoExt, isVideo := detectSafeVideo(sniff); isVideo {
+			if fh.Size > maxSingleVideoBytes {
+				_ = f.Close()
+				cleanupTemps()
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+					"error": fmt.Sprintf("El video #%d supera los 50 MB permitidos.", idx+1),
+				})
+				return
+			}
+			tmpPath := filepath.Join(ps.photosDir, ".tmp_"+id+videoExt)
+			outFile, createErr := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+			if createErr != nil {
+				_ = f.Close()
+				cleanupTemps()
+				writeJSON(w, http.StatusInternalServerError, map[string]string{
+					"error": "No se pudo guardar el video en el servidor.",
+				})
+				return
+			}
+			combined := io.MultiReader(bytes.NewReader(sniff), f)
+			written, copyErr := io.Copy(outFile, io.LimitReader(combined, maxSingleVideoBytes+1))
+			closeOutErr := outFile.Close()
+			_ = f.Close()
+			if copyErr != nil || closeOutErr != nil || written <= 0 {
+				_ = os.Remove(tmpPath)
+				cleanupTemps()
+				writeJSON(w, http.StatusBadRequest, map[string]string{
+					"error": fmt.Sprintf("No se pudo procesar el video #%d.", idx+1),
+				})
+				return
+			}
+			if written > maxSingleVideoBytes {
+				_ = os.Remove(tmpPath)
+				cleanupTemps()
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+					"error": fmt.Sprintf("El video #%d supera los 50 MB permitidos.", idx+1),
+				})
+				return
+			}
+			filename := id + videoExt
+			prepared = append(prepared, preparedMedia{
+				tempPath: tmpPath,
+				meta: GuestPhoto{
+					ID:         id,
+					FirstName:  firstName,
+					LastName:   lastName,
+					Message:    message,
+					MediaType:  "video",
+					CropX:      50,
+					CropY:      50,
+					CropZoom:   1,
+					OwnerHash:  ownerHash,
+					Filename:   filename,
+					URL:        "/uploads/" + filename,
+					Width:      0,
+					Height:     0,
+					UploadedAt: now.Add(time.Duration(idx) * time.Millisecond).Format(time.RFC3339),
+				},
+			})
+			continue
+		}
+
 		if fh.Size > maxSingleFileBytes {
+			_ = f.Close()
+			cleanupTemps()
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
 				"error": fmt.Sprintf("La foto #%d supera los 12 MB permitidos.", idx+1),
 			})
 			return
 		}
-		f, err := fh.Open()
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": "No se pudo leer una de las fotos seleccionadas.",
-			})
-			return
-		}
-		rawBytes, readErr := io.ReadAll(io.LimitReader(f, maxSingleFileBytes+1))
+		restBytes, readErr := io.ReadAll(io.LimitReader(f, maxSingleFileBytes-int64(len(sniff))+1))
 		_ = f.Close()
-		if readErr != nil || int64(len(rawBytes)) > maxSingleFileBytes {
+		if readErr != nil || int64(len(sniff)+len(restBytes)) > maxSingleFileBytes {
+			cleanupTemps()
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
 				"error": fmt.Sprintf("La foto #%d supera el tamaño máximo permitido.", idx+1),
 			})
 			return
 		}
+		rawBytes := make([]byte, len(sniff)+len(restBytes))
+		copy(rawBytes, sniff)
+		copy(rawBytes[len(sniff):], restBytes)
 
 		cleanJPEG, wPx, hPx, imgErr := decodeAndSanitizeJPEG(rawBytes)
 		if imgErr != nil {
+			cleanupTemps()
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("Foto #%d: %s.", idx+1, imgErr.Error()),
+				"error": fmt.Sprintf("Archivo #%d: formato no compatible (usa JPG, PNG, MP4, MOV o WebM).", idx+1),
 			})
 			return
 		}
@@ -699,16 +856,15 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 			cropX, cropY, cropZoom = sanitizeCrop(submittedCrops[idx].X, submittedCrops[idx].Y, submittedCrops[idx].Zoom)
 		}
 
-		token := randomHex(4)
-		id := fmt.Sprintf("%s_%s_%s_%s", stamp, lastSlug, firstSlug, token)
 		filename := id + ".jpg"
-		prepared = append(prepared, preparedPhoto{
+		prepared = append(prepared, preparedMedia{
 			bytes: cleanJPEG,
 			meta: GuestPhoto{
 				ID:         id,
 				FirstName:  firstName,
 				LastName:   lastName,
 				Message:    message,
+				MediaType:  "image",
 				CropX:      cropX,
 				CropY:      cropY,
 				CropZoom:   cropZoom,
@@ -725,12 +881,19 @@ func (ps *photoStore) handleUploadPhotos(w http.ResponseWriter, r *http.Request)
 	writtenFiles := make([]string, 0, len(prepared))
 	for _, item := range prepared {
 		fullPath := filepath.Join(ps.photosDir, item.meta.Filename)
-		if err := os.WriteFile(fullPath, item.bytes, 0o640); err != nil {
+		var commitErr error
+		if item.tempPath != "" {
+			commitErr = os.Rename(item.tempPath, fullPath)
+		} else {
+			commitErr = os.WriteFile(fullPath, item.bytes, 0o640)
+		}
+		if commitErr != nil {
 			for _, p := range writtenFiles {
 				_ = os.Remove(p)
 			}
+			cleanupTemps()
 			writeJSON(w, http.StatusInternalServerError, map[string]string{
-				"error": "No se pudo guardar la fotografía en el servidor.",
+				"error": "No se pudo guardar el archivo en el servidor.",
 			})
 			return
 		}
@@ -881,7 +1044,7 @@ func (ps *photoStore) handleEditPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	target.Message = message
-	if hasCrop {
+	if hasCrop && inferMediaTypeFromFilename(target.Filename) != "video" {
 		target.CropX = reqCropX
 		target.CropY = reqCropY
 		target.CropZoom = reqCropZoom
@@ -994,7 +1157,7 @@ func (ps *photoStore) handleServeUpload(w http.ResponseWriter, r *http.Request) 
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", contentTypeForUpload(name))
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("Content-Disposition", "inline")
 	http.ServeFile(w, r, target)

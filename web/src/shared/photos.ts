@@ -11,6 +11,7 @@ export interface GuestPhotoItem {
   firstName: string;
   lastName: string;
   message?: string;
+  mediaType?: 'image' | 'video';
   cropX?: number;
   cropY?: number;
   cropZoom?: number;
@@ -38,6 +39,7 @@ const STORAGE_FIRST_NAME = 'bettsy_album_first_name_v1';
 const STORAGE_LAST_NAME = 'bettsy_album_last_name_v1';
 const MAX_FILES_PER_UPLOAD = 8;
 const MAX_IMAGE_DIMENSION = 1920;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_MESSAGE_LENGTH = 280;
 const AUTOPLAY_INTERVAL_MS = 4200;
 const LONG_PRESS_MS = 420;
@@ -47,9 +49,22 @@ const DEFAULT_CROP: PhotoCrop = { x: 50, y: 22, zoom: 1 };
 interface SelectedPhoto {
   id: string;
   file: File;
+  kind: 'image' | 'video';
   previewUrl: string;
   crop: PhotoCrop;
   customized: boolean;
+}
+
+function isVideoFile(file: File): boolean {
+  return file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name);
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)$/i.test(file.name);
+}
+
+function isVideoItem(item: GuestPhotoItem): boolean {
+  return item.mediaType === 'video' || /\.(mp4|webm|mov)$/i.test(item.url);
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -332,7 +347,7 @@ export function mountGuestPhotos(
     <div class="upload-dialog-inner">
       <div class="upload-dialog-head">
         <div>
-          <h3 id="upload-dialog-title" class="upload-dialog-title">Subir fotos con Bettsy</h3>
+          <h3 id="upload-dialog-title" class="upload-dialog-title">Subir fotos o videos con Bettsy</h3>
           <p class="upload-dialog-sub">Tu nombre y PIN quedan guardados en este navegador.</p>
         </div>
         <button type="button" class="lightbox-close" data-upload-close aria-label="Cerrar ventana de subida">
@@ -449,13 +464,13 @@ export function mountGuestPhotos(
 
         <div class="upload-field">
           <div class="upload-label-row">
-            <span class="rsvp-field-label">Fotografías (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
-            <span class="upload-char-count" data-upload-crop-hint hidden>Toca una miniatura para recortar</span>
+            <span class="rsvp-field-label">Fotos o videos (1 a ${MAX_FILES_PER_UPLOAD} por envío)</span>
+            <span class="upload-char-count" data-upload-crop-hint hidden>Toca una foto para recortar</span>
           </div>
           <label class="upload-dropzone" data-upload-dropzone>
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,video/mp4,video/quicktime,video/webm,video/*"
               multiple
               class="sr-only"
               data-upload-files
@@ -466,8 +481,8 @@ export function mountGuestPhotos(
               <path d="M21 15l-4.5-4.5L9 18" />
             </svg>
             <span class="upload-dropzone-copy">
-              <span class="upload-dropzone-title">Elegir una o varias fotos</span>
-              <span class="upload-dropzone-meta">JPG, PNG o fotos del celular · Optimización automática</span>
+              <span class="upload-dropzone-title">Elegir fotos o videos</span>
+              <span class="upload-dropzone-meta">JPG, PNG, MP4, MOV o WebM · Hasta 50 MB por video</span>
             </span>
           </label>
           <div class="upload-preview-grid" data-upload-previews hidden></div>
@@ -479,7 +494,7 @@ export function mountGuestPhotos(
         <div class="upload-actions">
           <button type="button" class="bx-pill-btn" data-upload-cancel>Cancelar</button>
           <button type="submit" class="bx-pill-btn bx-pill-btn-solid" data-upload-submit>
-            <span>Subir fotos</span>
+            <span>Subir recuerdos</span>
           </button>
         </div>
       </form>
@@ -536,7 +551,7 @@ export function mountGuestPhotos(
           <textarea id="edit-photo-message" name="message" rows="2" maxlength="${MAX_MESSAGE_LENGTH}" class="upload-input upload-textarea" placeholder="Escribe unas palabras para Bettsy..." data-edit-message autofocus></textarea>
         </div>
 
-        <div class="upload-field">
+        <div class="upload-field" data-edit-crop-field>
           <span class="rsvp-field-label">Recorte de la foto (4:5)</span>
           <div class="edit-photo-row">
             <div class="edit-photo-thumb-wrap">
@@ -762,7 +777,7 @@ export function mountGuestPhotos(
   deleteDialog.innerHTML = `
     <div class="upload-dialog-inner">
       <div class="upload-dialog-head">
-        <h3 id="delete-photo-title" class="upload-dialog-title">¿Eliminar esta foto?</h3>
+        <h3 id="delete-photo-title" class="upload-dialog-title" data-delete-title>¿Eliminar esta foto?</h3>
         <button type="button" class="lightbox-close" data-delete-close aria-label="Cerrar confirmación">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -774,7 +789,7 @@ export function mountGuestPhotos(
         <p class="upload-form-error" role="alert" data-delete-error hidden></p>
         <div class="upload-actions">
           <button type="button" class="bx-pill-btn" data-delete-cancel autofocus>Cancelar</button>
-          <button type="button" class="bx-pill-btn bx-pill-btn-danger" data-delete-confirm>Eliminar foto</button>
+          <button type="button" class="bx-pill-btn bx-pill-btn-danger" data-delete-confirm>Eliminar</button>
         </div>
       </div>
     </div>
@@ -793,6 +808,7 @@ export function mountGuestPhotos(
   const editAuthorEl = editDialog.querySelector<HTMLElement>('[data-edit-author]')!;
   const editMessageInput = editDialog.querySelector<HTMLTextAreaElement>('[data-edit-message]')!;
   const editMessageCount = editDialog.querySelector<HTMLElement>('[data-edit-message-count]')!;
+  const editCropField = editDialog.querySelector<HTMLElement>('[data-edit-crop-field]')!;
   const editThumbImg = editDialog.querySelector<HTMLImageElement>('[data-edit-thumb]')!;
   const editCropBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-crop]')!;
   const editStatusEl = editDialog.querySelector<HTMLElement>('[data-edit-status]')!;
@@ -801,6 +817,7 @@ export function mountGuestPhotos(
   const editCancelBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-cancel]')!;
   const editCloseBtn = editDialog.querySelector<HTMLButtonElement>('[data-edit-close]')!;
 
+  const deleteTitleEl = deleteDialog.querySelector<HTMLElement>('[data-delete-title]')!;
   const deleteErrorEl = deleteDialog.querySelector<HTMLElement>('[data-delete-error]')!;
   const deleteCancelBtn = deleteDialog.querySelector<HTMLButtonElement>('[data-delete-cancel]')!;
   const deleteCloseBtn = deleteDialog.querySelector<HTMLButtonElement>('[data-delete-close]')!;
@@ -812,7 +829,9 @@ export function mountGuestPhotos(
   editMessageInput.addEventListener('input', syncEditCount);
 
   const syncEditPreview = () => {
-    const src = editingPhoto?.url || '';
+    const isVid = editingPhoto ? isVideoItem(editingPhoto) : false;
+    editCropField.hidden = isVid;
+    const src = !isVid ? editingPhoto?.url || '' : '';
     if (src) {
       editThumbImg.src = src;
       editThumbImg.hidden = false;
@@ -872,16 +891,20 @@ export function mountGuestPhotos(
     editStatusEl.hidden = false;
 
     try {
+      const isVid = isVideoItem(editingPhoto);
       const safeCrop = normalizeCrop(editCrop);
+      const payload = isVid
+        ? { message: editMessageInput.value.trim() }
+        : {
+            message: editMessageInput.value.trim(),
+            cropX: safeCrop.x,
+            cropY: safeCrop.y,
+            cropZoom: safeCrop.zoom,
+          };
       const res = await fetch(`${apiUrl}/${encodeURIComponent(editingPhoto.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: editMessageInput.value.trim(),
-          cropX: safeCrop.x,
-          cropY: safeCrop.y,
-          cropZoom: safeCrop.zoom,
-        }),
+        body: JSON.stringify(payload),
         credentials: 'same-origin',
       });
       const data = (await res.json().catch(() => ({}))) as PhotosApiResponse;
@@ -918,6 +941,9 @@ export function mountGuestPhotos(
 
   const openDeleteModal = (photo: GuestPhotoItem) => {
     deletingPhoto = photo;
+    const isVid = isVideoItem(photo);
+    deleteTitleEl.textContent = isVid ? '¿Eliminar este video?' : '¿Eliminar esta foto?';
+    deleteConfirmBtn.textContent = isVid ? 'Eliminar video' : 'Eliminar foto';
     deleteErrorEl.hidden = true;
     if (!deleteDialog.open) {
       deleteDialog.showModal();
@@ -954,9 +980,10 @@ export function mountGuestPhotos(
       } else {
         photos = photos.filter((p) => p.id !== deletingPhoto!.id);
       }
+      const wasVideo = isVideoItem(deletingPhoto);
       deleteDialog.close();
       renderStage();
-      showBanner('Fotografía eliminada del álbum.');
+      showBanner(wasVideo ? 'Video eliminado del álbum.' : 'Fotografía eliminada del álbum.');
     } catch {
       deleteErrorEl.textContent = 'Error de conexión al eliminar la fotografía.';
       deleteErrorEl.hidden = false;
@@ -1043,36 +1070,58 @@ export function mountGuestPhotos(
   const renderPreviews = () => {
     previewGrid.innerHTML = '';
     previewGrid.hidden = selected.length === 0;
-    uploadCropHint.hidden = selected.length === 0;
+    uploadCropHint.hidden = !selected.some((item) => item.kind === 'image');
     for (const item of selected) {
       const card = document.createElement('div');
       card.className = 'upload-preview-item';
 
-      const cropBtn = document.createElement('button');
-      cropBtn.type = 'button';
-      cropBtn.className = 'upload-preview-crop';
-      cropBtn.dataset.uploadCropItem = item.id;
-      cropBtn.setAttribute('aria-label', `Ajustar recorte de ${item.file.name}`);
+      if (item.kind === 'video') {
+        const vidBox = document.createElement('div');
+        vidBox.className = 'upload-preview-video';
+        vidBox.dataset.uploadVideoPreview = item.id;
 
-      const img = document.createElement('img');
-      img.src = item.previewUrl;
-      img.alt = item.file.name;
-      img.className = 'upload-preview-thumb';
-      applyCropVars(img, item.crop);
+        const vid = document.createElement('video');
+        vid.src = `${item.previewUrl}#t=0.1`;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata';
+        vid.className = 'upload-preview-thumb';
 
-      const pill = document.createElement('span');
-      pill.className = 'upload-preview-crop-pill';
-      pill.textContent = item.customized ? 'Ajustado' : 'Recortar';
+        const pill = document.createElement('span');
+        pill.className = 'upload-preview-video-pill';
+        pill.innerHTML =
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Video</span>';
 
-      cropBtn.append(img, pill);
-      cropBtn.addEventListener('click', () => {
-        if (isUploading) return;
-        openCropModal(item.previewUrl, item.crop, (next) => {
-          item.crop = next;
-          item.customized = true;
-          renderPreviews();
+        vidBox.append(vid, pill);
+        card.appendChild(vidBox);
+      } else {
+        const cropBtn = document.createElement('button');
+        cropBtn.type = 'button';
+        cropBtn.className = 'upload-preview-crop';
+        cropBtn.dataset.uploadCropItem = item.id;
+        cropBtn.setAttribute('aria-label', `Ajustar recorte de ${item.file.name}`);
+
+        const img = document.createElement('img');
+        img.src = item.previewUrl;
+        img.alt = item.file.name;
+        img.className = 'upload-preview-thumb';
+        applyCropVars(img, item.crop);
+
+        const pill = document.createElement('span');
+        pill.className = 'upload-preview-crop-pill';
+        pill.textContent = item.customized ? 'Ajustado' : 'Recortar';
+
+        cropBtn.append(img, pill);
+        cropBtn.addEventListener('click', () => {
+          if (isUploading) return;
+          openCropModal(item.previewUrl, item.crop, (next) => {
+            item.crop = next;
+            item.customized = true;
+            renderPreviews();
+          });
         });
-      });
+        card.appendChild(cropBtn);
+      }
 
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -1087,38 +1136,57 @@ export function mountGuestPhotos(
         renderPreviews();
       });
 
-      card.append(cropBtn, removeBtn);
+      card.appendChild(removeBtn);
       previewGrid.appendChild(card);
     }
     const labelSpan = submitBtn.querySelector('span');
     if (labelSpan && !isUploading) {
-      labelSpan.textContent =
-        selected.length > 1 ? `Subir ${selected.length} fotos` : 'Subir foto';
+      if (selected.length === 0) {
+        labelSpan.textContent = 'Subir recuerdos';
+      } else {
+        const videoCount = selected.filter((s) => s.kind === 'video').length;
+        const imageCount = selected.length - videoCount;
+        if (videoCount === selected.length) {
+          labelSpan.textContent = videoCount === 1 ? 'Subir video' : `Subir ${videoCount} videos`;
+        } else if (imageCount === selected.length) {
+          labelSpan.textContent = imageCount === 1 ? 'Subir foto' : `Subir ${imageCount} fotos`;
+        } else {
+          labelSpan.textContent = `Subir ${selected.length} recuerdos`;
+        }
+      }
     }
   };
 
   const addFiles = (incoming: FileList | File[]) => {
     errorEl.hidden = true;
-    const list = Array.from(incoming).filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name));
-    if (list.length === 0) {
-      errorEl.textContent = 'Selecciona archivos de imagen válidos (JPG, PNG o foto del celular).';
+    const valid = Array.from(incoming).filter((f) => isImageFile(f) || isVideoFile(f));
+    if (valid.length === 0) {
+      errorEl.textContent = 'Selecciona fotos (JPG, PNG) o videos (MP4, MOV, WebM) válidos.';
       errorEl.hidden = false;
       return;
     }
+    const oversizedVideo = valid.find((f) => isVideoFile(f) && f.size > MAX_VIDEO_BYTES);
+    const list = valid.filter((f) => !(isVideoFile(f) && f.size > MAX_VIDEO_BYTES));
+    if (oversizedVideo) {
+      errorEl.textContent = 'Cada video debe pesar como máximo 50 MB.';
+      errorEl.hidden = false;
+      if (list.length === 0) return;
+    }
     const remaining = MAX_FILES_PER_UPLOAD - selected.length;
     if (remaining <= 0) {
-      errorEl.textContent = `Puedes enviar hasta ${MAX_FILES_PER_UPLOAD} fotos por vez.`;
+      errorEl.textContent = `Puedes enviar hasta ${MAX_FILES_PER_UPLOAD} archivos por vez.`;
       errorEl.hidden = false;
       return;
     }
     if (list.length > remaining) {
-      errorEl.textContent = `Se agregaron ${remaining} fotos (máximo ${MAX_FILES_PER_UPLOAD} por envío).`;
+      errorEl.textContent = `Se agregaron ${remaining} archivos (máximo ${MAX_FILES_PER_UPLOAD} por envío).`;
       errorEl.hidden = false;
     }
     for (const file of list.slice(0, remaining)) {
       selected.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         file,
+        kind: isVideoFile(file) ? 'video' : 'image',
         previewUrl: URL.createObjectURL(file),
         crop: { ...DEFAULT_CROP },
         customized: false,
@@ -1207,7 +1275,7 @@ export function mountGuestPhotos(
     }
 
     if (selected.length === 0) {
-      errorEl.textContent = 'Elige al menos una foto antes de subir.';
+      errorEl.textContent = 'Elige al menos una foto o video antes de subir.';
       errorEl.hidden = false;
       dropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
@@ -1216,15 +1284,23 @@ export function mountGuestPhotos(
     writeStored(STORAGE_FIRST_NAME, first);
     writeStored(STORAGE_LAST_NAME, last);
 
+    const hasVideos = selected.some((s) => s.kind === 'video');
+    const allVideos = selected.every((s) => s.kind === 'video');
     setUploadingState(
       true,
-      selected.length === 1
-        ? 'Optimizando y subiendo tu foto...'
-        : `Optimizando y subiendo ${selected.length} fotos...`,
+      hasVideos
+        ? selected.length === 1
+          ? 'Subiendo tu video... puede tardar unos segundos.'
+          : `Subiendo ${selected.length} recuerdos... puede tardar unos segundos.`
+        : selected.length === 1
+          ? 'Optimizando y subiendo tu foto...'
+          : `Optimizando y subiendo ${selected.length} fotos...`,
     );
 
     try {
-      const preparedFiles = await Promise.all(selected.map((s) => prepareImageFile(s.file)));
+      const preparedFiles = await Promise.all(
+        selected.map((s) => (s.kind === 'video' ? Promise.resolve(s.file) : prepareImageFile(s.file))),
+      );
       const fd = new FormData();
       fd.set('firstName', first);
       fd.set('lastName', last);
@@ -1257,7 +1333,7 @@ export function mountGuestPhotos(
           pinInput.focus();
           pinInput.select();
         }
-        errorEl.textContent = data.error || 'No se pudieron subir las fotos. Intenta de nuevo.';
+        errorEl.textContent = data.error || 'No se pudieron subir los archivos. Intenta de nuevo.';
         errorEl.hidden = false;
         setUploadingState(false);
         return;
@@ -1278,11 +1354,13 @@ export function mountGuestPhotos(
 
       showBanner(
         addedCount === 1
-          ? 'Foto agregada al álbum de Bettsy.'
-          : `Se agregaron ${addedCount} fotos al álbum de Bettsy.`,
+          ? allVideos
+            ? 'Video agregado al álbum de Bettsy.'
+            : 'Foto agregada al álbum de Bettsy.'
+          : `Se agregaron ${addedCount} recuerdos al álbum de Bettsy.`,
       );
     } catch {
-      errorEl.textContent = 'Error de conexión al subir las fotos. Revisa tu señal e intenta de nuevo.';
+      errorEl.textContent = 'Error de conexión al subir los archivos. Revisa tu señal e intenta de nuevo.';
       errorEl.hidden = false;
       setUploadingState(false);
     }
@@ -1320,7 +1398,7 @@ export function mountGuestPhotos(
         </div>
         <h3 class="photos-empty-title">El álbum espera su primera foto</h3>
         <p class="photos-empty-text">
-          Cuando quieras, sube una o varias fotos con Bettsy usando tu nombre, apellido y el PIN de la invitación.
+          Cuando quieras, sube fotos o videos con Bettsy usando tu nombre, apellido y el PIN de la invitación.
         </p>
       `;
       if (uploadEnabled) {
@@ -1332,7 +1410,7 @@ export function mountGuestPhotos(
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          <span>Subir fotos con Bettsy</span>
+          <span>Subir fotos o videos</span>
         `;
         cta.addEventListener('click', openModal);
         empty.appendChild(cta);
@@ -1397,6 +1475,8 @@ export function mountGuestPhotos(
       const cleanMessage = photo.message?.trim() ?? '';
       const hasMessage = cleanMessage.length > 0;
 
+      const isVid = isVideoItem(photo);
+
       const scene = document.createElement('div');
       scene.className = 'photo-flip-scene';
 
@@ -1404,34 +1484,100 @@ export function mountGuestPhotos(
       card.className = 'photo-flip-card';
       card.dataset.flipCard = '';
       card.dataset.photoId = photo.id;
+      if (isVid) {
+        card.dataset.mediaType = 'video';
+      }
 
-      // Front face: semantic button (tap -> flip 3D; hold >=420ms -> open full uncropped photo in lightbox)
-      const front = document.createElement('button');
-      front.type = 'button';
-      front.className = 'photo-flip-face photo-flip-front';
+      // Front face: tap -> flip 3D; hold >=420ms -> open enlarged lightbox (for videos, center play button opens video immediately)
+      const front: HTMLElement = isVid
+        ? document.createElement('div')
+        : document.createElement('button');
+      if (front instanceof HTMLButtonElement) {
+        front.type = 'button';
+      } else {
+        front.setAttribute('role', 'button');
+        front.tabIndex = 0;
+      }
+      front.className = `photo-flip-face photo-flip-front${isVid ? ' is-video-card' : ''}`;
       front.dataset.flipFront = '';
       front.setAttribute('aria-expanded', 'false');
       front.setAttribute(
         'aria-label',
-        hasMessage
-          ? `Voltear tarjeta de ${fullName} para leer las palabras, o mantén presionado para ampliar la foto`
-          : `Voltear tarjeta de ${fullName}, o mantén presionado para ampliar la foto`,
+        isVid
+          ? `Voltear tarjeta de video de ${fullName}, o toca reproducir para ver el video`
+          : hasMessage
+            ? `Voltear tarjeta de ${fullName} para leer las palabras, o mantén presionado para ampliar la foto`
+            : `Voltear tarjeta de ${fullName}, o mantén presionado para ampliar la foto`,
       );
 
       const frame = document.createElement('span');
       frame.className = 'photos-card-frame';
 
-      const img = document.createElement('img');
-      img.src = photo.url;
-      img.alt = `Foto con Bettsy compartida por ${fullName}`;
-      img.className = 'photos-card-img';
-      img.draggable = false;
-      img.loading = index < 4 ? 'eager' : 'lazy';
-      img.decoding = 'async';
-      if (photo.width) img.width = photo.width;
-      if (photo.height) img.height = photo.height;
-      applyCropVars(img, normalizeCrop(photo));
-      frame.appendChild(img);
+      const openFullMedia = (deferLightDismiss = true) => {
+        if (isVid) {
+          lightbox?.openVideo({
+            src: photo.url,
+            title: fullName,
+            message: photo.message,
+            caption: dateStr ? `Video compartido por ${fullName} · ${dateStr}` : `Video compartido por ${fullName}`,
+            deferLightDismiss,
+          });
+          return;
+        }
+        const crop = normalizeCrop(photo);
+        lightbox?.openImage({
+          src: photo.url,
+          alt: `Foto con Bettsy compartida por ${fullName}`,
+          title: fullName,
+          message: photo.message,
+          caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
+          width: photo.width,
+          height: photo.height,
+          crop: hasCustomCrop(crop) ? crop : undefined,
+          deferLightDismiss,
+        });
+      };
+
+      if (isVid) {
+        const vid = document.createElement('video');
+        vid.src = `${photo.url}#t=0.1`;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata';
+        vid.className = 'photos-card-video';
+        frame.appendChild(vid);
+
+        const vidTag = document.createElement('span');
+        vidTag.className = 'photos-card-video-tag';
+        vidTag.textContent = 'Video';
+        frame.appendChild(vidTag);
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'photos-card-play-btn';
+        playBtn.dataset.videoPlay = photo.id;
+        playBtn.setAttribute('aria-label', `Reproducir video de ${fullName}`);
+        playBtn.innerHTML =
+          '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+        playBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        playBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openFullMedia(false);
+        });
+        frame.appendChild(playBtn);
+      } else {
+        const img = document.createElement('img');
+        img.src = photo.url;
+        img.alt = `Foto con Bettsy compartida por ${fullName}`;
+        img.className = 'photos-card-img';
+        img.draggable = false;
+        img.loading = index < 4 ? 'eager' : 'lazy';
+        img.decoding = 'async';
+        if (photo.width) img.width = photo.width;
+        if (photo.height) img.height = photo.height;
+        applyCropVars(img, normalizeCrop(photo));
+        frame.appendChild(img);
+      }
 
       const badge = document.createElement('span');
       badge.className = 'photos-card-note-pill';
@@ -1534,7 +1680,7 @@ export function mountGuestPhotos(
       returnBtn.type = 'button';
       returnBtn.className = 'flip-back-return';
       returnBtn.dataset.flipReturn = '';
-      returnBtn.textContent = 'Volver a la foto';
+      returnBtn.textContent = isVid ? 'Volver al video' : 'Volver a la foto';
       backFoot.appendChild(returnBtn);
 
       back.append(backTop, backBody, backFoot);
@@ -1546,7 +1692,7 @@ export function mountGuestPhotos(
       slides.push(slide);
       flipCards.push(card);
 
-      // Press-and-hold on front opens full uncropped lightbox photo; short tap flips 3D card
+      // Press-and-hold on front opens full lightbox media; short tap flips 3D card
       let holdTimer: number | null = null;
       let startX = 0;
       let startY = 0;
@@ -1560,21 +1706,6 @@ export function mountGuestPhotos(
         front.classList.remove('is-holding');
       };
 
-      const openFullPhoto = () => {
-        const crop = normalizeCrop(photo);
-        lightbox?.openImage({
-          src: photo.url,
-          alt: `Foto con Bettsy compartida por ${fullName}`,
-          title: fullName,
-          message: photo.message,
-          caption: dateStr ? `Compartida por ${fullName} · ${dateStr}` : `Compartida por ${fullName}`,
-          width: photo.width,
-          height: photo.height,
-          crop: hasCustomCrop(crop) ? crop : undefined,
-          deferLightDismiss: true,
-        });
-      };
-
       front.addEventListener('contextmenu', (e) => {
         e.preventDefault();
       });
@@ -1582,6 +1713,7 @@ export function mountGuestPhotos(
       front.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (card.classList.contains('is-flipped')) return;
+        if ((e.target as HTMLElement | null)?.closest('[data-video-play]')) return;
         longPressFired = false;
         startX = e.clientX;
         startY = e.clientY;
@@ -1594,7 +1726,7 @@ export function mountGuestPhotos(
           if (typeof navigator.vibrate === 'function') {
             navigator.vibrate(14);
           }
-          openFullPhoto();
+          openFullMedia(true);
         }, LONG_PRESS_MS);
       });
 
@@ -1620,6 +1752,7 @@ export function mountGuestPhotos(
       };
 
       front.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement | null)?.closest('[data-video-play]')) return;
         if (longPressFired) {
           e.preventDefault();
           longPressFired = false;
@@ -1627,6 +1760,15 @@ export function mountGuestPhotos(
         }
         setFlipped(true);
       });
+      if (isVid) {
+        front.addEventListener('keydown', (e) => {
+          if (e.target !== front) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setFlipped(true);
+          }
+        });
+      }
 
       back.addEventListener('click', (e) => {
         const target = e.target as HTMLElement | null;

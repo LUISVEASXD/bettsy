@@ -21,6 +21,7 @@ interface MockPhotoItem {
   firstName: string;
   lastName: string;
   message?: string;
+  mediaType?: 'image' | 'video';
   cropX?: number;
   cropY?: number;
   cropZoom?: number;
@@ -103,40 +104,63 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       state.unlocked = true;
       const now = new Date().toISOString();
       const hasMsg = bodyStr.includes('noche inolvidable');
-      const added: MockPhotoItem[] = [
-        {
-          id: `mock-${state.photos.length + 1}`,
-          firstName: 'Camila',
-          lastName: 'Torres',
-          message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
-          cropX: 40,
-          cropY: 35,
-          cropZoom: 1.3,
-          url: `/uploads/mock-${state.photos.length + 1}.jpg`,
-          width: 682,
-          height: 1170,
-          uploadedAt: now,
-          canEdit: true,
-          editsLeft: 3,
-          canDelete: true,
-        },
-        {
-          id: `mock-${state.photos.length + 2}`,
-          firstName: 'Camila',
-          lastName: 'Torres',
-          message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
-          cropX: 50,
-          cropY: 22,
-          cropZoom: 1,
-          url: `/uploads/mock-${state.photos.length + 2}.jpg`,
-          width: 480,
-          height: 640,
-          uploadedAt: now,
-          canEdit: true,
-          editsLeft: 3,
-          canDelete: true,
-        },
-      ];
+      const hasVideo = bodyStr.includes('bettsy-clip.mp4');
+      const added: MockPhotoItem[] = hasVideo
+        ? [
+            {
+              id: `mock-vid-${state.photos.length + 1}`,
+              firstName: 'Camila',
+              lastName: 'Torres',
+              message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
+              mediaType: 'video',
+              cropX: 50,
+              cropY: 50,
+              cropZoom: 1,
+              url: `/uploads/mock-vid-${state.photos.length + 1}.mp4`,
+              width: 0,
+              height: 0,
+              uploadedAt: now,
+              canEdit: true,
+              editsLeft: 3,
+              canDelete: true,
+            },
+          ]
+        : [
+            {
+              id: `mock-${state.photos.length + 1}`,
+              firstName: 'Camila',
+              lastName: 'Torres',
+              message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
+              mediaType: 'image',
+              cropX: 40,
+              cropY: 35,
+              cropZoom: 1.3,
+              url: `/uploads/mock-${state.photos.length + 1}.jpg`,
+              width: 682,
+              height: 1170,
+              uploadedAt: now,
+              canEdit: true,
+              editsLeft: 3,
+              canDelete: true,
+            },
+            {
+              id: `mock-${state.photos.length + 2}`,
+              firstName: 'Camila',
+              lastName: 'Torres',
+              message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
+              mediaType: 'image',
+              cropX: 50,
+              cropY: 22,
+              cropZoom: 1,
+              url: `/uploads/mock-${state.photos.length + 2}.jpg`,
+              width: 480,
+              height: 640,
+              uploadedAt: now,
+              canEdit: true,
+              editsLeft: 3,
+              canDelete: true,
+            },
+          ];
       state.photos = [...added, ...state.photos];
       await routeReq.fulfill({
         status: 201,
@@ -202,6 +226,16 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       status: 200,
       contentType: 'image/png',
       body: Buffer.from(TINY_PNG_BASE64, 'base64'),
+    });
+  });
+  await page.route('**/uploads/*.mp4', async (routeReq) => {
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'video/mp4',
+      body: Buffer.from([
+        0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+        0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
+      ]),
     });
   });
   return state;
@@ -382,22 +416,30 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   };
 
   const seenIds = new Set<string>();
+  const seenMoments = new Set<string>();
   for (let i = 0; i < 6; i++) {
     const deckEl = page.locator('[data-active-question]');
-    await expect(deckEl).toBeVisible();
-    let activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
-    while (seenIds.has(activeId)) {
-      await page.waitForTimeout(80);
-      activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
-    }
+    await expect(deckEl).toBeVisible({ timeout: 5000 });
+    const activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
+    expect(seenIds.has(activeId)).toBe(false);
     seenIds.add(activeId);
     const rightIdx = rightAnswerById[activeId];
     expect(rightIdx).toBeDefined();
     await page
       .locator(`[data-question-id="${activeId}"][data-quiz-choice="${rightIdx}"]`)
       .click();
+
+    // Kahoot-style moment interstitial appears between every question with photo & title
+    const momentEl = page.locator('[data-quiz-moment]');
+    await expect(momentEl).toBeVisible({ timeout: 5000 });
+    const momentId = (await momentEl.getAttribute('data-quiz-moment')) ?? '';
+    expect(momentId).toBeTruthy();
+    seenMoments.add(momentId);
+    await expect(page.locator('[data-quiz-moment-title]')).not.toBeEmpty();
+    await page.locator('[data-quiz-moment-next]').click();
   }
   expect(seenIds.size).toBe(6);
+  expect(seenMoments.size).toBe(6);
 
   // Optional anonymous one-word step inside the quiz (20-char max, can be skipped or submitted)
   await expect(page.locator('[data-quiz-word-step]')).toBeVisible({ timeout: 5000 });
@@ -406,11 +448,23 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-quiz-word-input]').fill('auténtica');
   await page.locator('[data-quiz-word-submit]').click();
 
+  // Finale video pops up automatically as a floating card, auto-closes when video ends, then launches slow multi-burst confetti
+  const quizVideoDialog = page.locator('dialog.quiz-video-dialog');
+  await expect(quizVideoDialog).toBeVisible({ timeout: 5000 });
+  await page.locator('[data-quiz-popup-video]').dispatchEvent('ended');
+  await expect(quizVideoDialog).toBeHidden({ timeout: 3000 });
+
   await expect(page.locator('[data-quiz-score]')).toHaveText('6/6', { timeout: 5000 });
   await expect(page.locator('canvas.quiz-confetti-canvas[data-confetti-active="true"]')).toBeVisible();
   await expect(page.locator('[data-quiz-prize]')).toBeVisible();
   await expect(page.locator('[data-quiz-prize]')).toContainText('Te ganaste un recuerdo');
   await expect(page.locator('[data-quiz-prize]')).toContainText('Bettsy');
+  await expect(page.locator('[data-quiz-prize] svg')).toHaveCount(0);
+
+  // Replayable finale video lives right inside the quiz summary card
+  await expect(page.locator('[data-quiz-inline-video]')).toBeVisible();
+  await page.locator('[data-quiz-inline-play]').click();
+  await expect(page.locator('[data-quiz-inline-player]')).toBeVisible();
 
   // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();
@@ -569,7 +623,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(deleteDlg).toBeHidden();
   await expect(page.locator('.photos-slide')).toHaveCount(1);
 
-  // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered
+  // Reload page (simulating returning to the site) -> Name, Surname, and verified PIN remain remembered + video upload works
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('.photos-slide')).toHaveCount(1);
   await page.locator('[data-photos-open-header]').click();
@@ -577,6 +631,24 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('[data-upload-first]')).toHaveValue('Camila');
   await expect(page.locator('[data-upload-last]')).toHaveValue('Torres');
   await expect(page.locator('[data-pin-remembered]')).toBeVisible();
-  await page.locator('[data-upload-cancel]').click();
+
+  const mp4Buf = Buffer.from([
+    0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x6d, 0x70, 0x34, 0x31,
+  ]);
+  await page.locator('[data-upload-files]').setInputFiles([
+    { name: 'bettsy-clip.mp4', mimeType: 'video/mp4', buffer: mp4Buf },
+  ]);
+  await expect(page.locator('[data-upload-video-preview]')).toHaveCount(1);
+  await page.locator('[data-upload-submit]').click();
   await expect(uploadDialog).toBeHidden();
+  await expect(page.locator('.photos-slide')).toHaveCount(2);
+  await expect(page.locator('[data-video-play]').first()).toBeVisible();
+
+  // Clicking play button on video card opens lightbox with native video player
+  await page.locator('[data-video-play]').first().click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('video.lightbox-video')).toBeVisible();
+  await dialog.locator('.lightbox-close').click();
+  await expect(dialog).toBeHidden();
 });
