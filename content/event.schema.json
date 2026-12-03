@@ -21,7 +21,8 @@
         "startISO",
         "endISO",
         "dateLabel",
-        "timeLabel"
+        "timeLabel",
+        "entryFee"
       ],
       "properties": {
         "venue": { "type": "string", "minLength": 1 },
@@ -33,7 +34,8 @@
         "startISO": { "type": "string", "minLength": 10 },
         "endISO": { "type": "string", "minLength": 10 },
         "dateLabel": { "type": "string", "minLength": 1 },
-        "timeLabel": { "type": "string", "minLength": 1 }
+        "timeLabel": { "type": "string", "minLength": 1 },
+        "entryFee": { "type": "string", "minLength": 1 }
       }
     },
     "rsvp": {

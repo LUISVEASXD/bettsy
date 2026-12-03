@@ -9,6 +9,7 @@ export interface EventInfo {
   endISO: string;
   dateLabel: string;
   timeLabel: string;
+  entryFee?: string;
 }
 
 export interface RsvpInfo {

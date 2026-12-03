@@ -472,7 +472,7 @@
 .bx-facts-grid {
   margin-top: 1.35rem;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
 }
 
@@ -483,6 +483,7 @@
   padding: 0.95rem 1rem;
   border: 1px solid var(--rule);
   background: var(--surface);
+  min-width: 0;
 }
 
 .bx-tile-icon {
@@ -502,6 +503,7 @@
   margin-top: 0.12rem;
   font-size: 0.96rem;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
@@ -700,6 +702,10 @@
 @media (min-width: 640px) {
   .bx-facts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bx-fact-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

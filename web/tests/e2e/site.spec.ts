@@ -307,6 +307,8 @@ for (const route of PAGES) {
     expect(bodyText).toContain('nueva temporada en la serie de su vida');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
+    expect(bodyText).toContain('Valor de la entrada');
+    expect(bodyText).toContain('$20');
     expect(bodyText).toContain('Te esperamos y no olvides desearle tus mejores deseos.');
     expect(bodyText).toContain('¿Tienes fotos con Bettsy?');
     expect(bodyText).toContain('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
