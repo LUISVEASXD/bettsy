@@ -6,30 +6,30 @@ import type { EventContent } from '../../src/shared/types';
 const quiz = (eventData as EventContent).quiz;
 
 describe('quiz scoring', () => {
-  it('scores 4/4 as VIP tier', () => {
+  it('scores 8/8 as VIP tier', () => {
     const allRight = Object.fromEntries(quiz.questions.map((q) => [q.id, q.answer]));
     const res = scoreQuiz(allRight, quiz);
-    expect(res.correct).toBe(4);
-    expect(res.total).toBe(4);
+    expect(res.correct).toBe(8);
+    expect(res.total).toBe(8);
     expect(res.tier.label).toContain('VIP');
   });
 
-  it('scores 0/4 as lowest tier', () => {
+  it('scores 0/8 as lowest tier', () => {
     const allWrong = Object.fromEntries(
       quiz.questions.map((q) => [q.id, (q.answer + 1) % q.options.length]),
     );
     const res = scoreQuiz(allWrong, quiz);
     expect(res.correct).toBe(0);
-    expect(res.total).toBe(4);
+    expect(res.total).toBe(8);
     expect(res.tier.min).toBe(0);
   });
 
-  it('scores 2/4 as middle tier', () => {
+  it('scores 5/8 as middle tier', () => {
     const mixed = Object.fromEntries(
-      quiz.questions.map((q, idx) => [q.id, idx < 2 ? q.answer : (q.answer + 1) % q.options.length]),
+      quiz.questions.map((q, idx) => [q.id, idx < 5 ? q.answer : (q.answer + 1) % q.options.length]),
     );
     const res = scoreQuiz(mixed, quiz);
-    expect(res.correct).toBe(2);
-    expect(res.tier.min).toBe(2);
+    expect(res.correct).toBe(5);
+    expect(res.tier.min).toBe(4);
   });
 });

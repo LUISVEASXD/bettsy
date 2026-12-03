@@ -233,8 +233,9 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('looks favoritos');
     expect(bodyText.toLowerCase()).toContain('la protagonista de la noche');
     expect(bodyText).toContain('Bettsy celebra sus 21 años.');
+    expect(bodyText).toContain('está cumpliendo 21 años');
     expect(bodyText).toContain('nueva temporada en la serie de su vida');
-    expect(bodyText).toContain('5 de diciembre');
+    expect(bodyText).not.toContain('5 de diciembre');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
     expect(bodyText).toContain('mejores deseos a Bettsy');
@@ -312,12 +313,18 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(firstHref).toContain('20261213T030000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
-  // 1) Interactive Quiz Deck: answer all 4 personal trivia questions
+  // 1) Interactive Quiz Deck: linear 8-question trivia (no manual prev/next or dot skipping)
+  await expect(page.locator('[data-quiz-prev], [data-quiz-next], [data-step-goto]')).toHaveCount(0);
+
   const rightChoices = [
     { id: 'nombre', idx: 2 },
     { id: 'scout', idx: 3 },
     { id: 'clima', idx: 0 },
     { id: 'caen-mal', idx: 2 },
+    { id: 'ojo', idx: 1 },
+    { id: 'ocupacion', idx: 1 },
+    { id: 'edad', idx: 2 },
+    { id: 'nacimiento', idx: 3 },
   ];
 
   for (let i = 0; i < rightChoices.length; i++) {
@@ -328,7 +335,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .click();
   }
 
-  await expect(page.locator('[data-quiz-score]')).toHaveText('4/4', { timeout: 5000 });
+  await expect(page.locator('[data-quiz-score]')).toHaveText('8/8', { timeout: 5000 });
 
   // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');
@@ -343,7 +350,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(decoded).toContain('12 de diciembre');
   expect(decoded).toContain('10:00 p. m.');
   expect(decoded).toContain('acompañante');
-  expect(decoded).toContain('4/4');
+  expect(decoded).toContain('8/8');
 
   // 3) Calendar .ics download (Dec 12 22:00 -05:00 = Dec 13 03:00 UTC)
   const downloadPromise = page.waitForEvent('download');

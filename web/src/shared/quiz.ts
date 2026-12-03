@@ -125,7 +125,7 @@ export function mountQuiz(
               ? 'is-done-hit'
               : 'is-done-miss'
             : '';
-        return `<button type="button" class="quiz-step-dot ${stateCls}" data-step-goto="${idx}" aria-label="Ir a la pregunta ${idx + 1}" ${isCurrent ? 'aria-current="step"' : ''}>${idx + 1}</button>`;
+        return `<span class="quiz-step-dot ${stateCls}" ${isCurrent ? 'aria-current="step"' : ''}>${idx + 1}</span>`;
       })
       .join('');
 
@@ -154,6 +154,7 @@ export function mountQuiz(
             data-quiz-choice="${oIdx}"
             data-question-id="${escapeHtml(q.id)}"
             aria-pressed="${selectedForCurrent === oIdx ? 'true' : 'false'}"
+            ${hasAnsweredCurrent ? 'disabled' : ''}
           >
             <span class="quiz-choice-key">${LETTERS[oIdx] ?? oIdx + 1}</span>
             <span class="quiz-choice-label">${escapeHtml(opt)}</span>
@@ -170,7 +171,7 @@ export function mountQuiz(
         <div class="quiz-deck-top">
           <div class="quiz-progress-meta">
             <label for="${progressId}" class="quiz-step-counter">Pregunta ${currentIdx + 1} de ${total}</label>
-            <div class="quiz-step-dots" role="group" aria-label="Pasos del quiz">${stepPills}</div>
+            <div class="quiz-step-dots" aria-label="Progreso del quiz">${stepPills}</div>
           </div>
           <progress id="${progressId}" class="quiz-progress" value="${Math.min(total, progressVal)}" max="${total}"></progress>
         </div>
@@ -183,61 +184,19 @@ export function mountQuiz(
         </div>
 
         <div class="quiz-deck-footer">
-          <button type="button" class="quiz-nav-btn" data-quiz-prev ${currentIdx === 0 ? 'disabled' : ''}>
-            Anterior
-          </button>
           <span class="quiz-footer-status">
             ${answeredCount}/${total} respondidas
           </span>
-          <button
-            type="button"
-            class="quiz-nav-btn quiz-nav-next"
-            data-quiz-next
-            ${!hasAnsweredCurrent ? 'disabled' : ''}
-          >
-            ${currentIdx === total - 1 ? 'Ver puntaje' : 'Siguiente'}
-          </button>
+          <span class="quiz-footer-hint">
+            ${hasAnsweredCurrent ? 'Avanzando...' : 'Elige una opción para continuar'}
+          </span>
         </div>
       </div>
     `;
 
-    root.querySelectorAll<HTMLButtonElement>('[data-step-goto]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentIdx = Number(btn.dataset.stepGoto);
-        render();
-      });
-    });
-
-    root.querySelector<HTMLButtonElement>('[data-quiz-prev]')?.addEventListener('click', () => {
-      if (currentIdx > 0) {
-        currentIdx -= 1;
-        render();
-      }
-    });
-
-    const goNext = () => {
-      if (Object.keys(answers).length === total && currentIdx === total - 1) {
-        showSummary = true;
-        render();
-      } else if (currentIdx < total - 1) {
-        currentIdx += 1;
-        render();
-      } else {
-        const nextUnanswered = quiz.questions.findIndex((item) => answers[item.id] === undefined);
-        if (nextUnanswered !== -1) {
-          currentIdx = nextUnanswered;
-          render();
-        } else {
-          showSummary = true;
-          render();
-        }
-      }
-    };
-
-    root.querySelector<HTMLButtonElement>('[data-quiz-next]')?.addEventListener('click', goNext);
-
     root.querySelectorAll<HTMLButtonElement>('[data-quiz-choice]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (typeof answers[q.id] === 'number') return;
         const chosen = Number(btn.dataset.quizChoice);
         answers[q.id] = chosen;
         render();
