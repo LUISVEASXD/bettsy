@@ -391,6 +391,23 @@
   align-items: start;
 }
 
+.bx-note-kicker {
+  margin: 0 0 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nude);
+}
+
+.bx-note-kicker svg {
+  color: var(--burgundy-rose);
+  flex-shrink: 0;
+}
+
 .bx-article-title {
   margin: 0 0 1rem;
   font-family: var(--font-display);
@@ -407,6 +424,34 @@
   line-height: 1.7;
   color: var(--ink-muted);
   max-width: 54ch;
+}
+
+.bx-article-lead::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-size: 3.35rem;
+  line-height: 0.84;
+  padding-right: 0.5rem;
+  padding-top: 0.12rem;
+  color: var(--nude);
+}
+
+.bx-note-callout {
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1.15rem;
+  max-width: 52ch;
+  border-left: 2px solid var(--burgundy-rose);
+  background: linear-gradient(90deg, rgba(110, 27, 39, 0.24) 0%, rgba(28, 15, 18, 0.18) 100%);
+  border-radius: 0 10px 10px 0;
+}
+
+.bx-note-callout p {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.22rem, 2vw, 1.44rem);
+  line-height: 1.32;
+  color: var(--ink);
 }
 
 .bx-countdown-block {

@@ -68,9 +68,18 @@
       <section class="bx-section bx-invite-section" id="invitacion">
         <div class="bx-invite-layout">
           <div class="bx-note-col">
+            <p class="bx-note-kicker">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
+              </svg>
+              <span>{{article.byline}}</span>
+            </p>
             <h2 class="bx-article-title">{{article.headline}}</h2>
-            <p class="bx-article-dek">{{article.paragraphs.0}}</p>
+            <p class="bx-article-dek bx-article-lead">{{article.paragraphs.0}}</p>
             <p class="bx-article-dek">{{article.paragraphs.1}}</p>
+            <blockquote class="bx-note-callout">
+              <p>{{article.pullQuote}}</p>
+            </blockquote>
 
             <div class="bx-countdown-block">
               <span class="bx-small-label">Falta para el sábado</span>

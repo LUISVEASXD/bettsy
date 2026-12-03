@@ -228,11 +228,16 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('Postales');
     expect(bodyText).not.toContain('Sábado 5 de diciembre');
     expect(bodyText).not.toContain('8:00 p. m.');
-    expect(bodyText).toContain('21 años');
+    expect(bodyText).not.toContain('¿En qué playa se tomó');
+    expect(bodyText).not.toContain('¿Qué día celebramos');
+    expect(bodyText).not.toContain('looks favoritos');
+    expect(bodyText.toLowerCase()).toContain('la protagonista de la noche');
+    expect(bodyText).toContain('Bettsy celebra sus 21 años.');
+    expect(bodyText).toContain('nueva temporada en la serie de su vida');
     expect(bodyText).toContain('5 de diciembre');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
-    expect(bodyText).toContain('buenos deseos');
+    expect(bodyText).toContain('mejores deseos a Bettsy');
     expect(bodyText).toContain('Fotos con Bettsy');
     expect(bodyText).toContain('Comparte tus momentos junto a Bettsy.');
     expect(bodyText).toContain('El álbum espera su primera foto');
@@ -307,13 +312,12 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(firstHref).toContain('20261213T030000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
-  // 1) Interactive Quiz Deck: answer all 5 questions (fecha answer 1 = Sábado 12 de diciembre)
+  // 1) Interactive Quiz Deck: answer all 4 personal trivia questions
   const rightChoices = [
-    { id: 'nombre', idx: 1 },
-    { id: 'playa', idx: 1 },
-    { id: 'fecha', idx: 1 },
-    { id: 'lugar', idx: 2 },
-    { id: 'color', idx: 2 },
+    { id: 'nombre', idx: 2 },
+    { id: 'scout', idx: 3 },
+    { id: 'clima', idx: 0 },
+    { id: 'caen-mal', idx: 2 },
   ];
 
   for (let i = 0; i < rightChoices.length; i++) {
@@ -324,7 +328,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .click();
   }
 
-  await expect(page.locator('[data-quiz-score]')).toHaveText('5/5', { timeout: 5000 });
+  await expect(page.locator('[data-quiz-score]')).toHaveText('4/4', { timeout: 5000 });
 
   // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');
@@ -339,7 +343,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(decoded).toContain('12 de diciembre');
   expect(decoded).toContain('10:00 p. m.');
   expect(decoded).toContain('acompañante');
-  expect(decoded).toContain('5/5');
+  expect(decoded).toContain('4/4');
 
   // 3) Calendar .ics download (Dec 12 22:00 -05:00 = Dec 13 03:00 UTC)
   const downloadPromise = page.waitForEvent('download');
