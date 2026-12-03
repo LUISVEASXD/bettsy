@@ -1002,6 +1002,14 @@ progress.quiz-progress::-moz-progress-bar {
   transform: translateY(-4px);
 }
 
+.photos-gesture-hint {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  opacity: 0.82;
+}
+
 .photos-empty {
   padding: clamp(2rem, 4.5vw, 3.25rem) 1.5rem;
   border: 1px dashed rgba(227, 195, 173, 0.28);

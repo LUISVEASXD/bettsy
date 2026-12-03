@@ -400,6 +400,9 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('.photos-slide')).toHaveCount(2);
   await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
   await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
+  await expect(page.locator('[data-photos-count]')).toContainText('Comparte tus momentos junto a Bettsy.');
+  await expect(page.locator('[data-photos-count]')).toContainText('Toca una tarjeta para voltearla');
+  await expect(page.locator('[data-photos-count]')).toContainText('Mantén presionada para ampliar');
 
   // Clicking the card flips it in place (3D flip card) to reveal the guest's words, without opening the lightbox
   const firstCard = page.locator('[data-flip-card]').first();
