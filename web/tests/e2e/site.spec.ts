@@ -429,9 +429,10 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .locator(`[data-question-id="${activeId}"][data-quiz-choice="${rightIdx}"]`)
       .click();
 
-    // Kahoot-style moment interstitial appears between every question with photo & title
+    // Kahoot-style moment interstitial appears between every question with photo & title (no "¡Correcto!" badge)
     const momentEl = page.locator('[data-quiz-moment]');
     await expect(momentEl).toBeVisible({ timeout: 5000 });
+    expect(await momentEl.innerText()).not.toContain('Correcto');
     const momentId = (await momentEl.getAttribute('data-quiz-moment')) ?? '';
     expect(momentId).toBeTruthy();
     seenMoments.add(momentId);
@@ -461,10 +462,15 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('[data-quiz-prize]')).toContainText('Bettsy');
   await expect(page.locator('[data-quiz-prize] svg')).toHaveCount(0);
 
-  // Replayable finale video lives right inside the quiz summary card
+  // Replayable finale video button inside the quiz summary card re-opens the floating video popup without deforming the summary card
   await expect(page.locator('[data-quiz-inline-video]')).toBeVisible();
+  const summaryBefore = await page.locator('.quiz-summary-card').boundingBox();
   await page.locator('[data-quiz-inline-play]').click();
-  await expect(page.locator('[data-quiz-inline-player]')).toBeVisible();
+  await expect(quizVideoDialog).toBeVisible();
+  const summaryDuring = await page.locator('.quiz-summary-card').boundingBox();
+  expect(Math.round(summaryDuring!.height)).toBe(Math.round(summaryBefore!.height));
+  await page.locator('[data-quiz-video-close]').click();
+  await expect(quizVideoDialog).toBeHidden();
 
   // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();

@@ -45,31 +45,53 @@
       {
         "id": "scout",
         "prompt": "¿En qué año Bettsy entró al grupo scout?",
-        "options": ["2019", "2021", "2017", "2018"],
+        "options": [
+          "2019",
+          "2021",
+          "2017",
+          "2018"
+        ],
         "answer": 3
       },
       {
         "id": "clima",
         "prompt": "¿Bettsy es team calor o team frío?",
-        "options": ["Calor", "Frío"],
+        "options": [
+          "Calor",
+          "Frío"
+        ],
         "answer": 0
       },
       {
         "id": "caen-mal",
         "prompt": "A Bettsy le caen mal los:",
-        "options": ["Perros", "Gatos", "Hombres", "LGBTQ+", "Extranjeros"],
+        "options": [
+          "Perros",
+          "Gatos",
+          "Hombres",
+          "LGBTQ+",
+          "Extranjeros"
+        ],
         "answer": 2
       },
       {
         "id": "ojo",
         "prompt": "¿De qué ojo está más ciega Bettsy?",
-        "options": ["Izquierdo", "Derecho"],
+        "options": [
+          "Izquierdo",
+          "Derecho"
+        ],
         "answer": 1
       },
       {
         "id": "nacimiento",
         "prompt": "¿Cuál es la fecha de nacimiento exacta de Bettsy?",
-        "options": ["12/12/2005", "05/11/2005", "06/12/2005", "05/12/2005"],
+        "options": [
+          "12/12/2005",
+          "05/11/2005",
+          "06/12/2005",
+          "05/12/2005"
+        ],
         "answer": 3
       }
     ],
@@ -141,7 +163,7 @@
       },
       {
         "id": "bettsy-playera-2",
-        "title": "Bettsy playera 2",
+        "title": "Bettsy playera",
         "image": "img/quiz/bettsy-playera-2.webp",
         "fallback": "img/quiz/bettsy-playera-2.jpg",
         "alt": "Bettsy sonriendo en lancha en altamar",
@@ -156,6 +178,141 @@
         "alt": "Bettsy riendo apoyada en la baranda de una escalera",
         "width": 900,
         "height": 506
+      },
+      {
+        "id": "bettsy-bastonera-acostada",
+        "title": "Bettsy bastonera acostada",
+        "image": "img/quiz/bettsy-bastonera-acostada.webp",
+        "fallback": "img/quiz/bettsy-bastonera-acostada.jpg",
+        "alt": "Bettsy con traje de bastonera descansando sobre las sillas",
+        "width": 738,
+        "height": 717
+      },
+      {
+        "id": "bettsy-bastonera",
+        "title": "Bettsy bastonera",
+        "image": "img/quiz/bettsy-bastonera.webp",
+        "fallback": "img/quiz/bettsy-bastonera.jpg",
+        "alt": "Bettsy sonriendo con traje de bastonera y pompones",
+        "width": 419,
+        "height": 900
+      },
+      {
+        "id": "bettsy-bastonera-2",
+        "title": "Bettsy bastonera",
+        "image": "img/quiz/bettsy-bastonera-2.webp",
+        "fallback": "img/quiz/bettsy-bastonera-2.jpg",
+        "alt": "Bettsy posando sonriente con uniforme de bastonera",
+        "width": 482,
+        "height": 900
+      },
+      {
+        "id": "bettsy-con-filtro",
+        "title": "Bettsy con filtro",
+        "image": "img/quiz/bettsy-con-filtro.webp",
+        "fallback": "img/quiz/bettsy-con-filtro.jpg",
+        "alt": "Bettsy haciendo gesto divertido con filtro",
+        "width": 509,
+        "height": 900
+      },
+      {
+        "id": "bettsy-enojada",
+        "title": "Bettsy enojada",
+        "image": "img/quiz/bettsy-enojada.webp",
+        "fallback": "img/quiz/bettsy-enojada.jpg",
+        "alt": "Bettsy de perfil con gesto serio apoyando la mano",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-feliz",
+        "title": "Bettsy feliz",
+        "image": "img/quiz/bettsy-feliz.webp",
+        "fallback": "img/quiz/bettsy-feliz.jpg",
+        "alt": "Bettsy sonriendo sentada con pompones",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-flor",
+        "title": "Bettsy flor",
+        "image": "img/quiz/bettsy-flor.webp",
+        "fallback": "img/quiz/bettsy-flor.jpg",
+        "alt": "Bettsy sonriendo dentro de una gran flor iluminada de colores",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-mayor-de-edad",
+        "title": "Bettsy mayor de edad",
+        "image": "img/quiz/bettsy-mayor-de-edad.webp",
+        "fallback": "img/quiz/bettsy-mayor-de-edad.jpg",
+        "alt": "Bettsy celebrando sus 18 años frente al pizarrón con pastel",
+        "width": 506,
+        "height": 900
+      },
+      {
+        "id": "bettsy-modelo",
+        "title": "Bettsy modelo",
+        "image": "img/quiz/bettsy-modelo.webp",
+        "fallback": "img/quiz/bettsy-modelo.jpg",
+        "alt": "Bettsy posando sonriente en el marco de la puerta",
+        "width": 584,
+        "height": 900
+      },
+      {
+        "id": "bettsy-monja",
+        "title": "Bettsy monja",
+        "image": "img/quiz/bettsy-monja.webp",
+        "fallback": "img/quiz/bettsy-monja.jpg",
+        "alt": "Bettsy sonriendo de noche con capucha en la cabeza",
+        "width": 614,
+        "height": 900
+      },
+      {
+        "id": "bettsy-peleando",
+        "title": "Bettsy peleando",
+        "image": "img/quiz/bettsy-peleando.webp",
+        "fallback": "img/quiz/bettsy-peleando.jpg",
+        "alt": "Bettsy de perfil reclamando en clase",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-rapelera",
+        "title": "Bettsy rapelera",
+        "image": "img/quiz/bettsy-rapelera.webp",
+        "fallback": "img/quiz/bettsy-rapelera.jpg",
+        "alt": "Bettsy con casco haciendo rapel desde un puente",
+        "width": 676,
+        "height": 900
+      },
+      {
+        "id": "bettsy-tatuada",
+        "title": "Bettsy tatuada",
+        "image": "img/quiz/bettsy-tatuada.webp",
+        "fallback": "img/quiz/bettsy-tatuada.jpg",
+        "alt": "Bettsy de perfil mostrando tatuaje en el hombro",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-tatuada-2",
+        "title": "Bettsy tatuada",
+        "image": "img/quiz/bettsy-tatuada-2.webp",
+        "fallback": "img/quiz/bettsy-tatuada-2.jpg",
+        "alt": "Bettsy de espaldas mostrando tatuaje en el hombro",
+        "width": 675,
+        "height": 900
+      },
+      {
+        "id": "bettsy-terrorifica",
+        "title": "Bettsy terrorífica",
+        "image": "img/quiz/bettsy-terrorifica.webp",
+        "fallback": "img/quiz/bettsy-terrorifica.jpg",
+        "alt": "Bettsy con maquillaje de terror haciendo pulgar arriba",
+        "width": 462,
+        "height": 900
       }
     ],
     "finaleVideo": {

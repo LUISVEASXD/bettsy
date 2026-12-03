@@ -842,44 +842,21 @@ progress.quiz-progress::-moz-progress-bar {
 
 /* Kahoot-style Bettsy Moment interstitial between quiz questions */
 .quiz-moment-card {
-  gap: 1.25rem;
-}
-
-.quiz-moment-result {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  padding: 0.28rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  border: 1px solid var(--rule);
-}
-
-.quiz-moment-result.is-hit {
-  border-color: rgba(92, 168, 120, 0.65);
-  background: rgba(92, 168, 120, 0.14);
-  color: #8ee0aa;
-}
-
-.quiz-moment-result.is-miss {
-  border-color: rgba(207, 106, 106, 0.6);
-  background: rgba(207, 106, 106, 0.13);
-  color: #f0a1a1;
+  gap: 1.15rem;
 }
 
 .quiz-moment-stage {
   margin: 0;
   display: grid;
   justify-items: center;
-  gap: 0.9rem;
+  gap: 0.75rem;
   text-align: center;
 }
 
 .quiz-moment-frame {
   width: 100%;
-  max-width: 460px;
-  padding: 0.55rem;
+  max-width: 440px;
+  padding: 0.5rem;
   border-radius: 14px;
   border: 1px solid rgba(227, 195, 173, 0.28);
   background: linear-gradient(160deg, rgba(72, 18, 28, 0.45) 0%, #140a0c 82%);
@@ -900,7 +877,7 @@ progress.quiz-progress::-moz-progress-bar {
   display: block;
   width: auto;
   max-width: 100%;
-  max-height: min(44dvh, 330px);
+  max-height: min(46dvh, 340px);
   height: auto;
   border-radius: 10px;
   object-fit: contain;
@@ -908,21 +885,14 @@ progress.quiz-progress::-moz-progress-bar {
 
 .quiz-moment-caption {
   display: grid;
-  gap: 0.2rem;
-}
-
-.quiz-moment-kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
+  gap: 0.15rem;
 }
 
 .quiz-moment-title {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.65rem, 3.6vw, 2.25rem);
+  font-size: clamp(1.65rem, 3.6vw, 2.2rem);
   line-height: 1.08;
   color: var(--accent, #e3c3ad);
 }
@@ -992,14 +962,19 @@ dialog.quiz-video-dialog {
   border-radius: 18px;
   background: linear-gradient(165deg, #271116 0%, #140a0c 85%);
   color: var(--ink, #efe6df);
-  width: min(90vw, 344px);
+  width: fit-content;
+  max-width: min(90vw, 356px);
   max-height: 92dvh;
   overflow: hidden;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.76);
+}
+
+dialog.quiz-video-dialog[open] {
+  display: block;
 }
 
 dialog.quiz-video-dialog::backdrop {
-  background: rgba(10, 4, 6, 0.8);
+  background: rgba(10, 4, 6, 0.82);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1020,12 +995,16 @@ dialog.quiz-video-dialog::backdrop {
 }
 
 .quiz-video-card {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
   padding: 0.75rem;
+  max-height: 92dvh;
+  overflow: hidden;
 }
 
 .quiz-video-card-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1042,8 +1021,11 @@ dialog.quiz-video-dialog::backdrop {
 
 .quiz-video-stage {
   position: relative;
-  display: grid;
-  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
   overflow: hidden;
   background: #0d0708;
@@ -1051,11 +1033,14 @@ dialog.quiz-video-dialog::backdrop {
 
 .quiz-video-popup-el {
   display: block;
-  width: 100%;
-  max-height: min(74dvh, 540px);
+  width: auto;
   height: auto;
+  max-width: min(84vw, 326px);
+  max-height: min(74dvh, 540px);
+  aspect-ratio: 478 / 850;
   object-fit: contain;
   background: #0d0708;
+  cursor: pointer;
 }
 
 .quiz-video-unmute {

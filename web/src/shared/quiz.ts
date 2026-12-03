@@ -36,7 +36,7 @@ function escapeHtml(str: string): string {
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const MOMENT_AUTO_ADVANCE_MS = 4200;
+const MOMENT_AUTO_ADVANCE_MS = 2400;
 const FINALE_VIDEO_VOLUME = 0.62;
 
 export interface ShuffledQuizOption {
@@ -92,13 +92,35 @@ export function mountQuiz(
   const resolveAsset = (relPath: string) =>
     relPath.startsWith('http') || relPath.startsWith('/') ? relPath : `${base}${relPath}`;
 
+  // Rotate through all 22 moments without repeating across replays until all have been seen
+  let momentBag: QuizMoment[] = [];
+  const takeMomentsForRun = (count: number): QuizMoment[] => {
+    const source = quiz.moments ?? [];
+    if (source.length === 0) return [];
+    const picked: QuizMoment[] = [];
+    const usedIds = new Set<string>();
+    while (picked.length < count && picked.length < source.length) {
+      if (momentBag.length === 0) {
+        momentBag = shuffleArray(source).filter((m) => !usedIds.has(m.id));
+        if (momentBag.length === 0) {
+          momentBag = shuffleArray(source);
+        }
+      }
+      const next = momentBag.pop()!;
+      if (!usedIds.has(next.id)) {
+        usedIds.add(next.id);
+        picked.push(next);
+      }
+    }
+    return picked;
+  };
+
   let deck = buildShuffledQuizQuestions(quiz);
-  let momentDeck: QuizMoment[] = quiz.moments?.length ? shuffleArray(quiz.moments) : [];
   const total = deck.length;
+  let momentDeck: QuizMoment[] = takeMomentsForRun(total);
   const answers: Record<string, number> = {};
   let currentIdx = 0;
-  let activeMoment: { moment: QuizMoment; isHit: boolean; correctLabel: string; stepIdx: number } | null =
-    null;
+  let activeMoment: { moment: QuizMoment; stepIdx: number } | null = null;
   let showWordStep = false;
   let showSummary = false;
   let submittedWord = false;
@@ -106,9 +128,11 @@ export function mountQuiz(
   let finaleShownForRun = false;
   let pendingPerfectConfetti = false;
   let autoTimer: number | null = null;
+  let lightDismissTimer: number | null = null;
+  let popupOpenedAt = 0;
   const progressId = `quiz-progress-${Math.random().toString(36).slice(2, 8)}`;
 
-  // Floating popup card for the finale video (auto-closes on video end, then triggers confetti if 6/6)
+  // Floating popup card for the finale video (auto-closes on video end, never deforms quiz card)
   let videoDialog: HTMLDialogElement | null = null;
   let popupVideoEl: HTMLVideoElement | null = null;
   let popupUnmuteBtn: HTMLButtonElement | null = null;
@@ -117,7 +141,7 @@ export function mountQuiz(
     const finale = quiz.finaleVideo;
     videoDialog = document.createElement('dialog');
     videoDialog.className = 'quiz-video-dialog';
-    videoDialog.setAttribute('closedby', 'any');
+    videoDialog.setAttribute('closedby', 'closerequest');
     videoDialog.setAttribute('aria-labelledby', 'quiz-video-dialog-title');
     videoDialog.innerHTML = `
       <div class="quiz-video-card">
@@ -132,15 +156,14 @@ export function mountQuiz(
         <div class="quiz-video-stage">
           <video
             class="quiz-video-popup-el"
+            src="${escapeHtml(resolveAsset(finale.src))}"
             playsinline
-            preload="metadata"
+            preload="auto"
             poster="${escapeHtml(resolveAsset(finale.poster))}"
             width="${finale.width}"
             height="${finale.height}"
             data-quiz-popup-video
-          >
-            <source src="${escapeHtml(resolveAsset(finale.src))}" type="video/mp4" />
-          </video>
+          ></video>
           <button type="button" class="quiz-video-unmute" data-quiz-video-unmute hidden>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -153,7 +176,7 @@ export function mountQuiz(
       </div>
     `;
     document.body.appendChild(videoDialog);
-    enableClosedByFallback(videoDialog);
+    enableClosedByFallback(videoDialog, () => Date.now() - popupOpenedAt > 350);
 
     popupVideoEl = videoDialog.querySelector<HTMLVideoElement>('[data-quiz-popup-video]');
     popupUnmuteBtn = videoDialog.querySelector<HTMLButtonElement>('[data-quiz-video-unmute]');
@@ -171,25 +194,35 @@ export function mountQuiz(
       void popupVideoEl.play().catch(() => {});
     });
 
+    popupVideoEl?.addEventListener('click', () => {
+      if (!popupVideoEl) return;
+      if (popupVideoEl.paused) {
+        void popupVideoEl.play().catch(() => {});
+      } else if (popupVideoEl.muted) {
+        popupVideoEl.muted = false;
+        popupVideoEl.volume = FINALE_VIDEO_VOLUME;
+        if (popupUnmuteBtn) popupUnmuteBtn.hidden = true;
+      }
+    });
+
     popupVideoEl?.addEventListener('ended', () => {
       if (videoDialog?.open) {
         videoDialog.close();
       }
     });
 
-    popupVideoEl?.addEventListener('error', () => {
-      if (videoDialog?.open) {
-        videoDialog.close();
-      }
-    });
-
     videoDialog.addEventListener('close', () => {
+      if (lightDismissTimer !== null) {
+        window.clearTimeout(lightDismissTimer);
+        lightDismissTimer = null;
+      }
+      videoDialog?.setAttribute('closedby', 'closerequest');
       if (popupVideoEl) {
         popupVideoEl.pause();
         try {
           popupVideoEl.currentTime = 0;
         } catch {
-          // ignore if video metadata was not loaded
+          // ignore if metadata not yet loaded
         }
       }
       if (popupUnmuteBtn) {
@@ -205,9 +238,22 @@ export function mountQuiz(
 
   const openFinaleVideoPopup = () => {
     if (!videoDialog || !popupVideoEl) return;
+    popupOpenedAt = Date.now();
+    // Prevent the triggering button click from light-dismissing the dialog on the same event turn
+    videoDialog.setAttribute('closedby', 'closerequest');
+    if (lightDismissTimer !== null) {
+      window.clearTimeout(lightDismissTimer);
+    }
     if (!videoDialog.open) {
       videoDialog.showModal();
     }
+    lightDismissTimer = window.setTimeout(() => {
+      lightDismissTimer = null;
+      if (videoDialog?.open) {
+        videoDialog.setAttribute('closedby', 'any');
+      }
+    }, 360);
+
     popupVideoEl.muted = false;
     popupVideoEl.volume = FINALE_VIDEO_VOLUME;
     if (popupUnmuteBtn) popupUnmuteBtn.hidden = true;
@@ -220,12 +266,9 @@ export function mountQuiz(
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
         if (!popupVideoEl || !videoDialog?.open) return;
-        // Browser blocked unmuted autoplay (e.g. after async word submit): start muted + show unmute pill
         popupVideoEl.muted = true;
         if (popupUnmuteBtn) popupUnmuteBtn.hidden = false;
-        void popupVideoEl.play().catch(() => {
-          // If playback itself is unsupported in headless/restricted environment, leave modal closable
-        });
+        void popupVideoEl.play().catch(() => {});
       });
     }
   };
@@ -258,10 +301,10 @@ export function mountQuiz(
     const answeredCount = Object.keys(answers).length;
 
     if (activeMoment) {
-      const { moment, isHit, correctLabel, stepIdx } = activeMoment;
+      const { moment, stepIdx } = activeMoment;
       const isLastQuestion = stepIdx >= total - 1;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const waitMs = reduced ? 2400 : MOMENT_AUTO_ADVANCE_MS;
+      const waitMs = reduced ? 1700 : MOMENT_AUTO_ADVANCE_MS;
 
       const stepPills = deck
         .map((item, idx) => {
@@ -276,13 +319,7 @@ export function mountQuiz(
         <div class="quiz-deck quiz-moment-card" data-quiz-moment="${escapeHtml(moment.id)}">
           <div class="quiz-deck-top">
             <div class="quiz-progress-meta">
-              <span class="quiz-moment-result ${isHit ? 'is-hit' : 'is-miss'}">
-                ${
-                  isHit
-                    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>¡Correcto!</span>'
-                    : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Era: ${escapeHtml(correctLabel)}</span>`
-                }
-              </span>
+              <span class="quiz-step-counter">Momento ${stepIdx + 1} de ${total}</span>
               <div class="quiz-step-dots" aria-label="Progreso del quiz">${stepPills}</div>
             </div>
             <progress class="quiz-progress" value="${answeredCount}" max="${total}"></progress>
@@ -303,7 +340,6 @@ export function mountQuiz(
               </picture>
             </div>
             <figcaption class="quiz-moment-caption">
-              <span class="quiz-moment-kicker">Momento Bettsy</span>
               <strong class="quiz-moment-title" data-quiz-moment-title>${escapeHtml(moment.title)}</strong>
             </figcaption>
           </figure>
@@ -333,14 +369,13 @@ export function mountQuiz(
         autoTimer = window.setTimeout(advanceAfterMoment, ms);
       };
 
-      // Pause auto-advance while someone holds/inspects the moment photo
       stageEl?.addEventListener('pointerdown', () => {
         clearTimer();
         timerBar?.classList.add('is-paused');
       });
       stageEl?.addEventListener('pointerup', () => {
         timerBar?.classList.remove('is-paused');
-        scheduleNext(2600);
+        scheduleNext(1600);
       });
 
       scheduleNext(waitMs);
@@ -400,7 +435,8 @@ export function mountQuiz(
         errEl.hidden = true;
       });
 
-      skipBtn.addEventListener('click', () => {
+      skipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (busy) return;
         showWordStep = false;
         showSummary = true;
@@ -409,6 +445,7 @@ export function mountQuiz(
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        e.stopPropagation();
         if (busy) return;
         errEl.hidden = true;
         const val = input.value.trim();
@@ -486,7 +523,7 @@ export function mountQuiz(
       const inlineVideoHtml = quiz.finaleVideo
         ? `
           <div class="quiz-inline-video" data-quiz-inline-video>
-            <button type="button" class="quiz-inline-video-cover" data-quiz-inline-play aria-label="Reproducir video de Bettsy de nuevo">
+            <button type="button" class="quiz-inline-video-cover" data-quiz-inline-play aria-label="Reproducir video de Bettsy">
               <span class="quiz-inline-video-thumb-wrap">
                 <img
                   class="quiz-inline-video-thumb"
@@ -506,20 +543,6 @@ export function mountQuiz(
                 <span>Dale play para volver a verlo</span>
               </span>
             </button>
-            <div class="quiz-inline-player-shell" data-quiz-inline-shell hidden>
-              <video
-                class="quiz-inline-player"
-                controls
-                playsinline
-                preload="none"
-                poster="${escapeHtml(resolveAsset(quiz.finaleVideo.poster))}"
-                width="${quiz.finaleVideo.width}"
-                height="${quiz.finaleVideo.height}"
-                data-quiz-inline-player
-              >
-                <source src="${escapeHtml(resolveAsset(quiz.finaleVideo.src))}" type="video/mp4" />
-              </video>
-            </div>
           </div>
         `
         : '';
@@ -552,27 +575,12 @@ export function mountQuiz(
       `;
 
       const inlinePlayBtn = root.querySelector<HTMLButtonElement>('[data-quiz-inline-play]');
-      const inlineShell = root.querySelector<HTMLElement>('[data-quiz-inline-shell]');
-      const inlineVideo = root.querySelector<HTMLVideoElement>('[data-quiz-inline-player]');
-
-      inlinePlayBtn?.addEventListener('click', () => {
-        if (!inlineShell || !inlineVideo) return;
-        inlinePlayBtn.hidden = true;
-        inlineShell.hidden = false;
-        inlineVideo.volume = FINALE_VIDEO_VOLUME;
-        inlineVideo.muted = false;
-        try {
-          inlineVideo.currentTime = 0;
-        } catch {
-          // ignore
-        }
-        void inlineVideo.play().catch(() => {});
+      inlinePlayBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openFinaleVideoPopup();
       });
 
       root.querySelector<HTMLButtonElement>('[data-quiz-reset]')?.addEventListener('click', () => {
-        if (inlineVideo) {
-          inlineVideo.pause();
-        }
         if (videoDialog?.open) {
           videoDialog.close();
         }
@@ -580,7 +588,7 @@ export function mountQuiz(
           delete answers[key];
         }
         deck = buildShuffledQuizQuestions(quiz);
-        momentDeck = quiz.moments?.length ? shuffleArray(quiz.moments) : [];
+        momentDeck = takeMomentsForRun(total);
         currentIdx = 0;
         activeMoment = null;
         showWordStep = false;
@@ -691,16 +699,13 @@ export function mountQuiz(
         render();
 
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const delay = reduced ? 160 : 580;
+        const delay = reduced ? 140 : 360;
         const momentForStep = momentDeck.length > 0 ? momentDeck[currentIdx % momentDeck.length] : null;
-        const correctOpt = q.options.find((o) => o.origIdx === q.answer);
 
         autoTimer = window.setTimeout(() => {
           if (momentForStep) {
             activeMoment = {
               moment: momentForStep,
-              isHit: chosen === q.answer,
-              correctLabel: correctOpt?.label ?? '',
               stepIdx: currentIdx,
             };
             render();

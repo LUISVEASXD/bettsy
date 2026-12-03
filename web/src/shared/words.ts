@@ -20,7 +20,7 @@ export interface AnonymousWordsController {
   ): Promise<{ ok: boolean; error?: string }>;
 }
 
-const WORDS_AUTOPLAY_MS = 3400;
+const WORDS_AUTOPLAY_MS = 2700;
 
 export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsController {
   const base = import.meta.env.BASE_URL.endsWith('/')
