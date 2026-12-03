@@ -401,6 +401,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   const secondHref = await actionLinks.nth(1).getAttribute('href');
   expect(firstHref).toContain('calendar.google.com/calendar/render');
   expect(firstHref).toContain('20261213T030000Z');
+  expect(firstHref).toContain('ctz=America%2FGuayaquil');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
   // 1) Interactive Quiz Deck: linear shuffled 6-question trivia (no manual prev/next or dot skipping)
@@ -497,6 +498,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   const icsText = readFileSync(path!, 'utf-8');
   expect(icsText).toContain('BEGIN:VCALENDAR');
   expect(icsText).toContain('DTSTART:20261213T030000Z');
+  expect(icsText).toContain('TRIGGER:-P1D');
   expect(icsText).toContain('Santa Birra');
 
   // 4) Native <dialog> lightbox opens and closes

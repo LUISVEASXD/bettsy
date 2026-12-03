@@ -50,6 +50,11 @@ export function buildIcs(
     `DESCRIPTION:${escapeIcsText(description)}`,
     `URL:${event.mapsUrl}`,
     `GEO:${event.lat};${event.lng}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-P1D',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcsText(`Mañana: ${summary} (${event.timeLabel})`)}`,
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',
@@ -65,8 +70,9 @@ export function googleCalendarUrl(event: EventInfo, celebrantName = 'Bettsy'): s
     action: 'TEMPLATE',
     text: `Cumpleaños de ${celebrantName} — ${event.venue}`,
     dates: `${start}/${end}`,
+    ctz: 'America/Guayaquil',
     location: `${event.venue}, ${event.city}`,
-    details: `Celebración de cumpleaños de ${celebrantName} en ${event.venue}. Mapa: ${event.mapsUrl}`,
+    details: `Celebración de cumpleaños de ${celebrantName} en ${event.venue} (${event.dateLabel}, ${event.timeLabel}). Mapa: ${event.mapsUrl}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }

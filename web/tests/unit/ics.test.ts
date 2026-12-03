@@ -27,14 +27,17 @@ describe('ics calendar generator', () => {
     expect(ics).toContain('DTSTART:20261213T030000Z\r\n');
     expect(ics).toContain('DTEND:20261213T090000Z\r\n');
     expect(ics).toContain('LOCATION:Santa Birra\\, Guayaquil\r\n');
+    expect(ics).toContain('BEGIN:VALARM\r\n');
+    expect(ics).toContain('TRIGGER:-P1D\r\n');
     expect(ics).not.toContain('Dress code');
     expect(ics).toContain('END:VCALENDAR\r\n');
   });
 
-  it('builds a valid Google Calendar template URL', () => {
+  it('builds a valid Google Calendar template URL with Guayaquil timezone', () => {
     const url = googleCalendarUrl(EVENT, 'Bettsy');
     expect(url).toContain('https://calendar.google.com/calendar/render?');
     expect(url).toContain('dates=20261213T030000Z%2F20261213T090000Z');
+    expect(url).toContain('ctz=America%2FGuayaquil');
     expect(url).toContain('Santa+Birra');
   });
 });
