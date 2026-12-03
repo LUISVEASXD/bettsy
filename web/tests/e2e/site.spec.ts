@@ -407,6 +407,10 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-quiz-word-submit]').click();
 
   await expect(page.locator('[data-quiz-score]')).toHaveText('6/6', { timeout: 5000 });
+  await expect(page.locator('canvas.quiz-confetti-canvas[data-confetti-active="true"]')).toBeVisible();
+  await expect(page.locator('[data-quiz-prize]')).toBeVisible();
+  await expect(page.locator('[data-quiz-prize]')).toContainText('Te ganaste un recuerdo');
+  await expect(page.locator('[data-quiz-prize]')).toContainText('Bettsy');
 
   // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();

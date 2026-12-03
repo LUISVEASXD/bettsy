@@ -816,6 +816,38 @@ progress.quiz-progress::-moz-progress-bar {
   text-underline-offset: 0.2em;
 }
 
+.quiz-prize-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid rgba(227, 195, 173, 0.52);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(168, 41, 59, 0.34) 0%, rgba(227, 195, 173, 0.14) 100%);
+  color: var(--ink, #efe6df);
+  font-size: 0.96rem;
+  line-height: 1.4;
+}
+
+.quiz-prize-banner svg {
+  flex-shrink: 0;
+  color: var(--accent, #e3c3ad);
+}
+
+.quiz-prize-banner strong {
+  color: var(--accent, #e3c3ad);
+  font-weight: 600;
+}
+
+.quiz-confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 1200;
+}
+
 /* Anonymous One-Word Carousel (below #fotos) */
 .words-empty {
   display: flex;

@@ -1,3 +1,4 @@
+import { launchFullScreenConfetti } from './confetti';
 import type { QuizData, QuizResultTier } from './types';
 
 export interface QuizScoreResult {
@@ -89,6 +90,7 @@ export function mountQuiz(
   let showWordStep = false;
   let showSummary = false;
   let submittedWord = false;
+  let confettiFiredForRun = false;
   let autoTimer: number | null = null;
   const progressId = `quiz-progress-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -203,7 +205,13 @@ export function mountQuiz(
 
     if (showSummary) {
       const result = scoreQuiz(answers, quiz);
+      const isPerfect = result.total > 0 && result.correct === result.total;
       onScored?.(result);
+
+      if (isPerfect && !confettiFiredForRun) {
+        confettiFiredForRun = true;
+        launchFullScreenConfetti();
+      }
 
       const recapDots = deck
         .map((item, i) => {
@@ -221,8 +229,19 @@ export function mountQuiz(
         })
         .join('');
 
+      const prizeBannerHtml = isPerfect
+        ? `
+          <div class="quiz-prize-banner" data-quiz-prize>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z" />
+            </svg>
+            <span><strong>¡Te ganaste un recuerdo!</strong> Reclámalo con Bettsy.</span>
+          </div>
+        `
+        : '';
+
       root.innerHTML = `
-        <div class="quiz-deck quiz-summary-card" aria-live="polite">
+        <div class="quiz-deck quiz-summary-card ${isPerfect ? 'is-perfect' : ''}" aria-live="polite">
           <div class="quiz-summary-badge">
             <span class="quiz-summary-kicker">Resultado final</span>
             <div class="quiz-summary-score" data-quiz-score>${result.correct}/${result.total}</div>
@@ -230,6 +249,7 @@ export function mountQuiz(
           </div>
           <div class="quiz-summary-body">
             <div class="quiz-recap-row" aria-label="Resumen de respuestas">${recapDots}</div>
+            ${prizeBannerHtml}
             <p class="quiz-summary-msg">${escapeHtml(result.tier.message)}</p>
             <p class="quiz-summary-sync">
               Tu puntaje ya quedó agregado al mensaje de WhatsApp.${
@@ -255,6 +275,7 @@ export function mountQuiz(
         showWordStep = false;
         showSummary = false;
         submittedWord = false;
+        confettiFiredForRun = false;
         render();
       });
       return;
