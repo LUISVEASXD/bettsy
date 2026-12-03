@@ -198,15 +198,6 @@
         "height": 900
       },
       {
-        "id": "bettsy-bastonera-2",
-        "title": "Bettsy bastonera",
-        "image": "img/quiz/bettsy-bastonera-2.webp",
-        "fallback": "img/quiz/bettsy-bastonera-2.jpg",
-        "alt": "Bettsy posando sonriente con uniforme de bastonera",
-        "width": 482,
-        "height": 900
-      },
-      {
         "id": "bettsy-con-filtro",
         "title": "Bettsy con filtro",
         "image": "img/quiz/bettsy-con-filtro.webp",
