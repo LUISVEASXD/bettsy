@@ -1,5 +1,28 @@
 import type { ImageManifest, PhotoMeta } from './types';
 
+export function showModalWithSafeLightDismiss(
+  dialog: HTMLDialogElement,
+  waitForPointerUp = false,
+): void {
+  dialog.setAttribute('closedby', 'closerequest');
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  const arm = () => {
+    window.setTimeout(() => {
+      if (dialog.open) {
+        dialog.setAttribute('closedby', 'any');
+      }
+    }, 80);
+  };
+  if (waitForPointerUp) {
+    window.addEventListener('pointerup', arm, { once: true });
+    window.addEventListener('pointercancel', arm, { once: true });
+  } else {
+    arm();
+  }
+}
+
 export function enableClosedByFallback(dialog: HTMLDialogElement, canDismiss?: () => boolean): void {
   if ('closedBy' in HTMLDialogElement.prototype) return;
 
@@ -125,9 +148,7 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     messageEl.hidden = true;
     captionEl.textContent = meta.caption;
 
-    if (!dialog.open) {
-      dialog.showModal();
-    }
+    showModalWithSafeLightDismiss(dialog);
   };
 
   const openImage: LightboxController['openImage'] = (opts) => {
@@ -162,23 +183,7 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     }
     captionEl.textContent = opts.caption;
 
-    if (opts.deferLightDismiss) {
-      // Prevent the releasing pointerup/click from a long-press from immediately light-dismissing the dialog
-      dialog.setAttribute('closedby', 'closerequest');
-      const restoreLightDismiss = () => {
-        window.setTimeout(() => {
-          dialog.setAttribute('closedby', 'any');
-        }, 60);
-      };
-      window.addEventListener('pointerup', restoreLightDismiss, { once: true });
-      window.addEventListener('pointercancel', restoreLightDismiss, { once: true });
-    } else {
-      dialog.setAttribute('closedby', 'any');
-    }
-
-    if (!dialog.open) {
-      dialog.showModal();
-    }
+    showModalWithSafeLightDismiss(dialog, Boolean(opts.deferLightDismiss));
   };
 
   const openVideo: LightboxController['openVideo'] = (opts) => {
@@ -204,22 +209,7 @@ export function mountLightbox(photos: PhotoMeta[], manifest: ImageManifest): Lig
     }
     captionEl.textContent = opts.caption;
 
-    if (opts.deferLightDismiss) {
-      dialog.setAttribute('closedby', 'closerequest');
-      const restoreLightDismiss = () => {
-        window.setTimeout(() => {
-          dialog.setAttribute('closedby', 'any');
-        }, 60);
-      };
-      window.addEventListener('pointerup', restoreLightDismiss, { once: true });
-      window.addEventListener('pointercancel', restoreLightDismiss, { once: true });
-    } else {
-      dialog.setAttribute('closedby', 'any');
-    }
-
-    if (!dialog.open) {
-      dialog.showModal();
-    }
+    showModalWithSafeLightDismiss(dialog, Boolean(opts.deferLightDismiss));
     void video.play().catch(() => {});
   };
 

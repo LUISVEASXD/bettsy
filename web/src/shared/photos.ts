@@ -1,4 +1,8 @@
-import { enableClosedByFallback, type LightboxController } from './lightbox';
+import {
+  enableClosedByFallback,
+  showModalWithSafeLightDismiss,
+  type LightboxController,
+} from './lightbox';
 
 export interface PhotoCrop {
   x: number;
@@ -656,7 +660,7 @@ export function mountGuestPhotos(
     cropImg.hidden = false;
     syncCropStageUi();
     if (!cropDialog.open) {
-      cropDialog.showModal();
+      showModalWithSafeLightDismiss(cropDialog);
     }
   };
 
@@ -866,7 +870,7 @@ export function mountGuestPhotos(
     syncEditCount();
     syncEditPreview();
     if (!editDialog.open) {
-      editDialog.showModal();
+      showModalWithSafeLightDismiss(editDialog);
     }
   };
 
@@ -946,7 +950,7 @@ export function mountGuestPhotos(
     deleteConfirmBtn.textContent = isVid ? 'Eliminar video' : 'Eliminar foto';
     deleteErrorEl.hidden = true;
     if (!deleteDialog.open) {
-      deleteDialog.showModal();
+      showModalWithSafeLightDismiss(deleteDialog);
     }
   };
   const closeDeleteModal = () => {
@@ -1223,7 +1227,7 @@ export function mountGuestPhotos(
     validation.resetAll();
     syncPinUi();
     if (!dialog.open) {
-      dialog.showModal();
+      showModalWithSafeLightDismiss(dialog);
       if (firstInput.value.trim() && lastInput.value.trim() && !unlocked) {
         pinInput.focus();
       } else if (!firstInput.value.trim()) {

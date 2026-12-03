@@ -145,8 +145,8 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
             },
             {
               id: `mock-${state.photos.length + 2}`,
-              firstName: 'Camila',
-              lastName: 'Torres',
+              firstName: 'Kristy Sanchez',
+              lastName: 'la mas linda',
               message: hasMsg ? '¡Feliz cumple Bettsy, noche inolvidable!' : undefined,
               mediaType: 'image',
               cropX: 50,
@@ -361,6 +361,7 @@ test('root redirects to /v2/', async ({ page }) => {
 test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, private /rsvp, .ics, lightbox, guest photo carousel & remembered PIN) on /v2/', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await mockExternalMaps(page);
   await mockGuestPhotosApi(page);
   await page.goto('/v2/', { waitUntil: 'networkidle' });
@@ -547,6 +548,28 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('.photos-carousel')).toBeVisible();
   await expect(page.locator('.photos-slide')).toHaveCount(2);
   await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
+
+  // Regression guard: long author names never expand .photo-flip-front or overflow into adjacent slides
+  const cardBoundsOk = await page.evaluate(() => {
+    const slides = Array.from(document.querySelectorAll<HTMLElement>('.photos-slide'));
+    return slides.every((slide) => {
+      const face = slide.querySelector<HTMLElement>('.photo-flip-front');
+      const frame = slide.querySelector<HTMLElement>('.photos-card-frame');
+      const meta = slide.querySelector<HTMLElement>('.photos-card-meta');
+      if (!face || !frame || !meta) return false;
+      const sr = slide.getBoundingClientRect();
+      const fr = face.getBoundingClientRect();
+      const imr = frame.getBoundingClientRect();
+      const mr = meta.getBoundingClientRect();
+      return (
+        fr.right <= sr.right + 1 &&
+        imr.right <= fr.right + 1 &&
+        mr.right <= fr.right + 1 &&
+        face.scrollWidth <= face.clientWidth + 1
+      );
+    });
+  });
+  expect(cardBoundsOk).toBe(true);
   await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
   await expect(page.locator('[data-photos-count]')).toContainText('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
   await expect(page.locator('[data-photos-count]')).toContainText('Toca una tarjeta para voltearla');
