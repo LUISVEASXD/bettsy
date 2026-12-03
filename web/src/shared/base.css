@@ -882,18 +882,13 @@ progress.quiz-progress::-moz-progress-bar {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.45rem;
-  min-height: 126px;
+  gap: 0.55rem;
+  min-height: 118px;
   padding: 1.15rem 1.2rem;
   border: 1px solid rgba(227, 195, 173, 0.22);
   border-radius: 12px;
   background: linear-gradient(155deg, rgba(84, 20, 31, 0.36) 0%, #1a0d10 78%);
   text-align: center;
-}
-
-.word-card-star {
-  color: var(--burgundy-rose, #c46a77);
-  opacity: 0.8;
 }
 
 .word-card-text {
@@ -906,12 +901,31 @@ progress.quiz-progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+.word-card-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.word-card-score {
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 195, 173, 0.32);
+  background: rgba(20, 11, 13, 0.65);
+  color: var(--accent, #e3c3ad);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .word-card-tag {
   font-size: 0.66rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--accent, #e3c3ad);
-  opacity: 0.68;
+  color: var(--ink-muted, #cdb7ac);
+  opacity: 0.72;
 }
 
 @media (min-width: 820px) {

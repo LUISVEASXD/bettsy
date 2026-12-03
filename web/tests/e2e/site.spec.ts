@@ -38,7 +38,7 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
   const state = {
     photos: [] as MockPhotoItem[],
     unlocked: false,
-    words: [] as Array<{ id: string; word: string; createdAt: string }>,
+    words: [] as Array<{ id: string; word: string; score?: number; total?: number; createdAt: string }>,
   };
   await page.route('**/api/words', async (routeReq) => {
     const method = routeReq.request().method();
@@ -51,12 +51,18 @@ async function mockGuestPhotosApi(page: Page): Promise<{ photos: MockPhotoItem[]
       return;
     }
     if (method === 'POST') {
-      const parsed = JSON.parse(routeReq.request().postData() ?? '{}') as { word?: string };
+      const parsed = JSON.parse(routeReq.request().postData() ?? '{}') as {
+        word?: string;
+        score?: number;
+        total?: number;
+      };
       const raw = (parsed.word ?? '').trim();
       const cap = raw ? raw[0].toUpperCase() + raw.slice(1) : '';
       const entry = {
         id: `w-mock-${state.words.length + 1}`,
         word: cap,
+        score: parsed.score,
+        total: parsed.total,
         createdAt: new Date().toISOString(),
       };
       state.words = [entry, ...state.words];
@@ -365,21 +371,24 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .click();
   }
 
-  // Optional anonymous one-word step inside the quiz (can be skipped or submitted)
+  // Optional anonymous one-word step inside the quiz (20-char max, can be skipped or submitted)
   await expect(page.locator('[data-quiz-word-step]')).toBeVisible({ timeout: 5000 });
   await expect(page.locator('[data-quiz-word-skip]')).toBeVisible();
+  await expect(page.locator('[data-quiz-word-input]')).toHaveAttribute('maxlength', '20');
   await page.locator('[data-quiz-word-input]').fill('auténtica');
   await page.locator('[data-quiz-word-submit]').click();
 
   await expect(page.locator('[data-quiz-score]')).toHaveText('8/8', { timeout: 5000 });
 
-  // Anonymous one-word carousel appears right below #fotos with the submitted anonymous word
+  // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();
   const palabrasSecBox = await page.locator('#palabras').boundingBox();
   expect(fotosSecBox).toBeTruthy();
   expect(palabrasSecBox).toBeTruthy();
   expect(palabrasSecBox!.y).toBeGreaterThan(fotosSecBox!.y);
   await expect(page.locator('[data-anonymous-word]').first()).toHaveText('Auténtica');
+  await expect(page.locator('[data-word-quiz-score]').first()).toHaveText('Quiz 8/8');
+  await expect(page.locator('.word-card svg')).toHaveCount(0);
 
   // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
   await page.locator('[data-rsvp-name]').fill('Camila Torres');

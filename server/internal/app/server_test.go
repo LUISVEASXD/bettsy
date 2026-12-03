@@ -643,8 +643,8 @@ func TestAnonymousWordsPersistenceAndValidation(t *testing.T) {
 		t.Fatalf("unexpected initial words state: %+v", initial)
 	}
 
-	// 2) Reject multi-word, single-letter, numeric, or URL inputs (400)
-	for _, bad := range []string{"dos palabras", "a", "1234", "https://spam.test", "hola!"} {
+	// 2) Reject multi-word, single-letter, >20 chars, numeric, or URL inputs (400)
+	for _, bad := range []string{"dos palabras", "a", "1234", "https://spam.test", "hola!", "supercalifragilistico"} {
 		req := httptest.NewRequest(http.MethodPost, "/api/words", strings.NewReader(`{"word":"`+bad+`"}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.RemoteAddr = "203.0.113.70:1234"
@@ -655,8 +655,8 @@ func TestAnonymousWordsPersistenceAndValidation(t *testing.T) {
 		}
 	}
 
-	// 3) Accept valid single Spanish word (capitalized cleanly & strictly anonymous)
-	postReq := httptest.NewRequest(http.MethodPost, "/api/words", strings.NewReader(`{"word":"  auténtica  "}`))
+	// 3) Accept valid single Spanish word with quiz score (capitalized cleanly & strictly anonymous)
+	postReq := httptest.NewRequest(http.MethodPost, "/api/words", strings.NewReader(`{"word":"  auténtica  ","score":7,"total":8}`))
 	postReq.Header.Set("Content-Type", "application/json")
 	postReq.RemoteAddr = "203.0.113.71:1234"
 	postRec := httptest.NewRecorder()
@@ -674,7 +674,7 @@ func TestAnonymousWordsPersistenceAndValidation(t *testing.T) {
 	if err := json.Unmarshal(postRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("unmarshal created word: %v", err)
 	}
-	if created.Added.Word != "Auténtica" || len(created.Words) != 1 {
+	if created.Added.Word != "Auténtica" || created.Added.Score == nil || *created.Added.Score != 7 || created.Added.Total != 8 || len(created.Words) != 1 {
 		t.Fatalf("unexpected created word payload: %+v", created)
 	}
 

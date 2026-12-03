@@ -16,13 +16,15 @@ import (
 const (
 	maxStoredWords = 300
 	minWordRunes   = 2
-	maxWordRunes   = 26
+	maxWordRunes   = 20
 )
 
-// AnonymousWord stores a single completely anonymous word describing Bettsy.
+// AnonymousWord stores a single completely anonymous word describing Bettsy plus optional quiz score.
 type AnonymousWord struct {
 	ID        string `json:"id"`
 	Word      string `json:"word"`
+	Score     *int   `json:"score,omitempty"`
+	Total     int    `json:"total,omitempty"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -184,7 +186,9 @@ func (ws *wordStore) handleAddWord(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	var body struct {
-		Word string `json:"word"`
+		Word  string `json:"word"`
+		Score *int   `json:"score"`
+		Total int    `json:"total"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
@@ -196,14 +200,24 @@ func (ws *wordStore) handleAddWord(w http.ResponseWriter, r *http.Request) {
 	cleanWord, ok := sanitizeOneWord(body.Word)
 	if !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "Escribe una sola palabra válida (2 a 26 letras, sin espacios).",
+			"error": "Escribe una sola palabra válida (2 a 20 letras, sin espacios).",
 		})
 		return
+	}
+
+	var cleanScore *int
+	cleanTotal := 0
+	if body.Score != nil && body.Total >= 1 && body.Total <= 20 && *body.Score >= 0 && *body.Score <= body.Total {
+		s := *body.Score
+		cleanScore = &s
+		cleanTotal = body.Total
 	}
 
 	entry := AnonymousWord{
 		ID:        fmt.Sprintf("w_%d_%s", time.Now().UTC().UnixMilli(), randomHex(4)),
 		Word:      cleanWord,
+		Score:     cleanScore,
+		Total:     cleanTotal,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 

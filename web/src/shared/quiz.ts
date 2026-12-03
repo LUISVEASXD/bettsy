@@ -39,7 +39,10 @@ export function mountQuiz(
   root: HTMLElement | null,
   quiz: QuizData,
   onScored?: (result: QuizScoreResult) => void,
-  onWordSubmit?: (word: string) => Promise<{ ok: boolean; error?: string }>,
+  onWordSubmit?: (
+    word: string,
+    score: { correct: number; total: number },
+  ) => Promise<{ ok: boolean; error?: string }>,
 ): void {
   if (!root) return;
 
@@ -90,7 +93,7 @@ export function mountQuiz(
               id="quiz-one-word-input"
               type="text"
               class="upload-input quiz-word-input"
-              maxlength="26"
+              maxlength="20"
               autocomplete="off"
               placeholder="Ej. Auténtica, radiante, única..."
               data-quiz-word-input
@@ -138,7 +141,11 @@ export function mountQuiz(
         submitBtn.disabled = true;
         skipBtn.disabled = true;
         submitBtn.textContent = 'Guardando...';
-        const res = await onWordSubmit(val);
+        const scoreSnapshot = scoreQuiz(answers, quiz);
+        const res = await onWordSubmit(val, {
+          correct: scoreSnapshot.correct,
+          total: scoreSnapshot.total,
+        });
         busy = false;
         if (!res.ok) {
           errEl.textContent = res.error || 'Escribe una sola palabra válida (sin espacios).';

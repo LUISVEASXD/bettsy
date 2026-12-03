@@ -1,6 +1,8 @@
 export interface AnonymousWordItem {
   id: string;
   word: string;
+  score?: number;
+  total?: number;
   createdAt: string;
 }
 
@@ -12,7 +14,10 @@ interface WordsApiResponse {
 }
 
 export interface AnonymousWordsController {
-  submitWord(word: string): Promise<{ ok: boolean; error?: string }>;
+  submitWord(
+    word: string,
+    score?: { correct: number; total: number },
+  ): Promise<{ ok: boolean; error?: string }>;
 }
 
 const WORDS_AUTOPLAY_MS = 3400;
@@ -95,22 +100,27 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       const card = document.createElement('div');
       card.className = 'word-card';
 
-      const star = document.createElement('span');
-      star.className = 'word-card-star';
-      star.setAttribute('aria-hidden', 'true');
-      star.innerHTML =
-        '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>';
-
       const wordEl = document.createElement('p');
       wordEl.className = 'word-card-text';
       wordEl.dataset.anonymousWord = '';
       wordEl.textContent = entry.word;
 
+      const meta = document.createElement('div');
+      meta.className = 'word-card-meta';
+      if (typeof entry.score === 'number' && typeof entry.total === 'number' && entry.total > 0) {
+        const scoreEl = document.createElement('span');
+        scoreEl.className = 'word-card-score';
+        scoreEl.dataset.wordQuizScore = '';
+        scoreEl.textContent = `Quiz ${entry.score}/${entry.total}`;
+        meta.appendChild(scoreEl);
+      }
+
       const tag = document.createElement('span');
       tag.className = 'word-card-tag';
       tag.textContent = 'Anónimo';
+      meta.appendChild(tag);
 
-      card.append(star, wordEl, tag);
+      card.append(wordEl, meta);
       slide.appendChild(card);
       track.appendChild(slide);
       return slide;
@@ -310,20 +320,25 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     }
   })();
 
-  const submitWord: AnonymousWordsController['submitWord'] = async (rawWord) => {
+  const submitWord: AnonymousWordsController['submitWord'] = async (rawWord, score) => {
     const clean = rawWord.trim();
     if (!clean) return { ok: true };
     if (/\s/.test(clean)) {
       return { ok: false, error: 'Escribe solo una palabra (sin espacios).' };
     }
-    if (!/^[\p{L}][\p{L}-]{1,25}$/u.test(clean)) {
-      return { ok: false, error: 'Usa solo letras (entre 2 y 26 caracteres).' };
+    if (!/^[\p{L}][\p{L}-]{1,19}$/u.test(clean)) {
+      return { ok: false, error: 'Usa solo letras (entre 2 y 20 caracteres).' };
     }
     try {
+      const payload: { word: string; score?: number; total?: number } = { word: clean };
+      if (score && score.total > 0) {
+        payload.score = score.correct;
+        payload.total = score.total;
+      }
       const res = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ word: clean }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as WordsApiResponse;
       if (!res.ok) {

@@ -46,5 +46,5 @@ mountQuiz(
   (result) => {
     rsvpCtrl.setQuizScore({ correct: result.correct, total: result.total });
   },
-  (word) => wordsCtrl.submitWord(word),
+  (word, score) => wordsCtrl.submitWord(word, score),
 );
