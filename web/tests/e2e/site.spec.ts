@@ -276,7 +276,8 @@ for (const route of PAGES) {
     expect(bodyText).toContain('10:00 p. m.');
     expect(bodyText).toContain('mejores deseos a Bettsy');
     expect(bodyText).toContain('Fotos con Bettsy');
-    expect(bodyText).toContain('Comparte tus momentos junto a Bettsy.');
+    expect(bodyText).toContain('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
+    expect(bodyText).toContain('¿Bettsy en una palabra?');
     expect(bodyText).toContain('El álbum espera su primera foto');
 
     const rawHtml = await page.content();
@@ -349,27 +350,37 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(firstHref).toContain('20261213T030000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
-  // 1) Interactive Quiz Deck: linear 8-question trivia (no manual prev/next or dot skipping)
+  // 1) Interactive Quiz Deck: linear shuffled 8-question trivia (no manual prev/next or dot skipping)
   await expect(page.locator('[data-quiz-prev], [data-quiz-next], [data-step-goto]')).toHaveCount(0);
 
-  const rightChoices = [
-    { id: 'nombre', idx: 2 },
-    { id: 'scout', idx: 3 },
-    { id: 'clima', idx: 0 },
-    { id: 'caen-mal', idx: 2 },
-    { id: 'ojo', idx: 1 },
-    { id: 'ocupacion', idx: 1 },
-    { id: 'edad', idx: 2 },
-    { id: 'nacimiento', idx: 3 },
-  ];
+  const rightAnswerById: Record<string, number> = {
+    nombre: 2,
+    scout: 3,
+    clima: 0,
+    'caen-mal': 2,
+    ojo: 1,
+    ocupacion: 1,
+    edad: 2,
+    nacimiento: 3,
+  };
 
-  for (let i = 0; i < rightChoices.length; i++) {
-    const step = rightChoices[i];
-    await expect(page.locator(`[data-active-question="${step.id}"]`)).toBeVisible();
+  const seenIds = new Set<string>();
+  for (let i = 0; i < 8; i++) {
+    const deckEl = page.locator('[data-active-question]');
+    await expect(deckEl).toBeVisible();
+    let activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
+    while (seenIds.has(activeId)) {
+      await page.waitForTimeout(80);
+      activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
+    }
+    seenIds.add(activeId);
+    const rightIdx = rightAnswerById[activeId];
+    expect(rightIdx).toBeDefined();
     await page
-      .locator(`[data-question-id="${step.id}"][data-quiz-choice="${step.idx}"]`)
+      .locator(`[data-question-id="${activeId}"][data-quiz-choice="${rightIdx}"]`)
       .click();
   }
+  expect(seenIds.size).toBe(8);
 
   // Optional anonymous one-word step inside the quiz (20-char max, can be skipped or submitted)
   await expect(page.locator('[data-quiz-word-step]')).toBeVisible({ timeout: 5000 });
@@ -464,7 +475,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await expect(page.locator('.photos-slide')).toHaveCount(2);
   await expect(page.locator('.photos-card-author').first()).toHaveText('Camila Torres');
   await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
-  await expect(page.locator('[data-photos-count]')).toContainText('Comparte tus momentos junto a Bettsy.');
+  await expect(page.locator('[data-photos-count]')).toContainText('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
   await expect(page.locator('[data-photos-count]')).toContainText('Toca una tarjeta para voltearla');
   await expect(page.locator('[data-photos-count]')).toContainText('Mantén presionada para ampliar');
 

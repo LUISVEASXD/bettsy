@@ -35,6 +35,42 @@ function escapeHtml(str: string): string {
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+export interface ShuffledQuizOption {
+  label: string;
+  origIdx: number;
+}
+
+export interface ShuffledQuizQuestion {
+  id: string;
+  prompt: string;
+  answer: number;
+  options: ShuffledQuizOption[];
+}
+
+function shuffleArray<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export function buildShuffledQuizQuestions(
+  quiz: QuizData,
+  rng: () => number = Math.random,
+): ShuffledQuizQuestion[] {
+  return shuffleArray(quiz.questions, rng).map((q) => ({
+    id: q.id,
+    prompt: q.prompt,
+    answer: q.answer,
+    options: shuffleArray(
+      q.options.map((label, origIdx) => ({ label, origIdx })),
+      rng,
+    ),
+  }));
+}
+
 export function mountQuiz(
   root: HTMLElement | null,
   quiz: QuizData,
@@ -46,7 +82,8 @@ export function mountQuiz(
 ): void {
   if (!root) return;
 
-  const total = quiz.questions.length;
+  let deck = buildShuffledQuizQuestions(quiz);
+  const total = deck.length;
   const answers: Record<string, number> = {};
   let currentIdx = 0;
   let showWordStep = false;
@@ -67,7 +104,7 @@ export function mountQuiz(
     const answeredCount = Object.keys(answers).length;
 
     if (showWordStep && onWordSubmit) {
-      const doneDots = quiz.questions
+      const doneDots = deck
         .map((item, idx) => {
           const hit = answers[item.id] === item.answer;
           return `<span class="quiz-step-dot ${hit ? 'is-done-hit' : 'is-done-miss'}">${idx + 1}</span>`;
@@ -168,19 +205,20 @@ export function mountQuiz(
       const result = scoreQuiz(answers, quiz);
       onScored?.(result);
 
-      const recapDots = result.details
-        .map(
-          (d, i) => `
-          <span class="quiz-recap-pill ${d.isCorrect ? 'is-hit' : 'is-miss'}">
+      const recapDots = deck
+        .map((item, i) => {
+          const isCorrect = answers[item.id] === item.answer;
+          return `
+          <span class="quiz-recap-pill ${isCorrect ? 'is-hit' : 'is-miss'}">
             <span>${i + 1}</span>
             ${
-              d.isCorrect
+              isCorrect
                 ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'
                 : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>'
             }
           </span>
-        `,
-        )
+        `;
+        })
         .join('');
 
       root.innerHTML = `
@@ -196,7 +234,7 @@ export function mountQuiz(
             <p class="quiz-summary-sync">
               Tu puntaje ya quedó agregado al mensaje de WhatsApp.${
                 submittedWord
-                  ? ' Tu palabra anónima ya está en <a href="#palabras" class="quiz-words-link">Bettsy en una palabra</a>.'
+                  ? ' Tu palabra anónima ya está en <a href="#palabras" class="quiz-words-link">¿Bettsy en una palabra?</a>.'
                   : ''
               }
             </p>
@@ -212,6 +250,7 @@ export function mountQuiz(
         for (const key of Object.keys(answers)) {
           delete answers[key];
         }
+        deck = buildShuffledQuizQuestions(quiz);
         currentIdx = 0;
         showWordStep = false;
         showSummary = false;
@@ -221,11 +260,11 @@ export function mountQuiz(
       return;
     }
 
-    const q = quiz.questions[currentIdx];
+    const q = deck[currentIdx];
     const selectedForCurrent = answers[q.id];
     const hasAnsweredCurrent = typeof selectedForCurrent === 'number';
 
-    const stepPills = quiz.questions
+    const stepPills = deck
       .map((item, idx) => {
         const done = typeof answers[item.id] === 'number';
         const isCurrent = idx === currentIdx;
@@ -242,15 +281,15 @@ export function mountQuiz(
       .join('');
 
     const choicesHtml = q.options
-      .map((opt, oIdx) => {
+      .map((opt, displayIdx) => {
         let stateClass = '';
         let iconHtml = '';
         if (hasAnsweredCurrent) {
-          if (oIdx === q.answer) {
+          if (opt.origIdx === q.answer) {
             stateClass = 'is-correct';
             iconHtml =
               '<svg class="quiz-choice-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
-          } else if (oIdx === selectedForCurrent) {
+          } else if (opt.origIdx === selectedForCurrent) {
             stateClass = 'is-wrong';
             iconHtml =
               '<svg class="quiz-choice-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
@@ -263,13 +302,13 @@ export function mountQuiz(
           <button
             type="button"
             class="quiz-choice ${stateClass}"
-            data-quiz-choice="${oIdx}"
+            data-quiz-choice="${opt.origIdx}"
             data-question-id="${escapeHtml(q.id)}"
-            aria-pressed="${selectedForCurrent === oIdx ? 'true' : 'false'}"
+            aria-pressed="${selectedForCurrent === opt.origIdx ? 'true' : 'false'}"
             ${hasAnsweredCurrent ? 'disabled' : ''}
           >
-            <span class="quiz-choice-key">${LETTERS[oIdx] ?? oIdx + 1}</span>
-            <span class="quiz-choice-label">${escapeHtml(opt)}</span>
+            <span class="quiz-choice-key">${LETTERS[displayIdx] ?? displayIdx + 1}</span>
+            <span class="quiz-choice-label">${escapeHtml(opt.label)}</span>
             ${iconHtml}
           </button>
         `;

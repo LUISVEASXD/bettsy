@@ -1298,8 +1298,8 @@ export function mountGuestPhotos(
     if (countEl) {
       countEl.innerHTML =
         photos.length === 0
-          ? 'Comparte tus momentos junto a Bettsy.'
-          : 'Comparte tus momentos junto a Bettsy.<span class="photos-gesture-hint">Toca una tarjeta para voltearla · Mantén presionada para ampliar.</span>';
+          ? 'Sube tus recuerdos con Bettsy y déjale un bonito mensaje.'
+          : 'Sube tus recuerdos con Bettsy y déjale un bonito mensaje.<span class="photos-gesture-hint">Toca una tarjeta para voltearla · Mantén presionada para ampliar.</span>';
     }
 
     if (headerActionBtn) {

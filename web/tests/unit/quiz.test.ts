@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import eventData from '../../../content/event.json';
-import { scoreQuiz } from '../../src/shared/quiz';
+import { buildShuffledQuizQuestions, scoreQuiz } from '../../src/shared/quiz';
 import type { EventContent } from '../../src/shared/types';
 
 const quiz = (eventData as EventContent).quiz;
@@ -31,5 +31,26 @@ describe('quiz scoring', () => {
     const res = scoreQuiz(mixed, quiz);
     expect(res.correct).toBe(5);
     expect(res.tier.min).toBe(4);
+  });
+
+  it('shuffles both question and option order while preserving exact correct answer mapping', () => {
+    let seed = 42;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const shuffled = buildShuffledQuizQuestions(quiz, seededRng);
+    expect(shuffled).toHaveLength(quiz.questions.length);
+    expect(shuffled.map((q) => q.id)).not.toEqual(quiz.questions.map((q) => q.id));
+
+    const answers: Record<string, number> = {};
+    for (const q of shuffled) {
+      const orig = quiz.questions.find((item) => item.id === q.id)!;
+      expect(q.options).toHaveLength(orig.options.length);
+      const rightOpt = q.options.find((o) => o.origIdx === q.answer)!;
+      expect(rightOpt.label).toBe(orig.options[orig.answer]);
+      answers[q.id] = rightOpt.origIdx;
+    }
+    expect(scoreQuiz(answers, quiz).correct).toBe(quiz.questions.length);
   });
 });
