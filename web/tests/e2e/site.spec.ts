@@ -268,14 +268,13 @@ for (const route of PAGES) {
     expect(bodyText).not.toContain('¿Qué día celebramos');
     expect(bodyText).not.toContain('looks favoritos');
     expect(bodyText.toLowerCase()).toContain('la protagonista de la noche');
-    expect(bodyText).toContain('Bettsy celebra sus 21 años.');
-    expect(bodyText).toContain('está cumpliendo 21 años');
+    expect(bodyText).toContain('Llega el estreno de una nueva temporada');
+    expect(bodyText).toContain('el próximo 5 de diciembre cumple 21 años');
     expect(bodyText).toContain('nueva temporada en la serie de su vida');
-    expect(bodyText).not.toContain('5 de diciembre');
     expect(bodyText).toContain('Sábado 12 de diciembre');
     expect(bodyText).toContain('10:00 p. m.');
     expect(bodyText).toContain('mejores deseos a Bettsy');
-    expect(bodyText).toContain('Fotos con Bettsy');
+    expect(bodyText).toContain('¿Tienes fotos con Bettsy?');
     expect(bodyText).toContain('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
     expect(bodyText).toContain('¿Bettsy en una palabra?');
     expect(bodyText).toContain('El álbum espera su primera foto');
@@ -284,17 +283,37 @@ for (const route of PAGES) {
     expect(rawHtml).not.toMatch(/593\s*9\d/);
   });
 
-  test(`page ${route} has no horizontal overflow on mobile 390x844`, async ({ page }) => {
+  test(`page ${route} has no horizontal overflow and uses requested mobile section order on 390x844`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockExternalMaps(page);
     await mockGuestPhotosApi(page);
     await page.goto(route, { waitUntil: 'networkidle' });
-    const overflow = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
+    const check = await page.evaluate(() => {
+      const yOf = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        heroY: yOf('.bx-hero'),
+        textoY: yOf('#invitacion'),
+        confirmarY: yOf('#confirmar'),
+        datosY: yOf('#datos'),
+        quizY: yOf('#quiz'),
+        fotosY: yOf('#fotos'),
+        palabrasY: yOf('#palabras'),
+        footerY: yOf('.bx-footer'),
+      };
+    });
 
-    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+    expect(check.scrollWidth).toBeLessThanOrEqual(check.clientWidth);
+    expect(check.heroY).toBeLessThan(check.textoY);
+    expect(check.textoY).toBeLessThan(check.confirmarY);
+    expect(check.confirmarY).toBeLessThan(check.datosY);
+    expect(check.datosY).toBeLessThan(check.quizY);
+    expect(check.quizY).toBeLessThan(check.fotosY);
+    expect(check.fotosY).toBeLessThan(check.palabrasY);
+    expect(check.palabrasY).toBeLessThan(check.footerY);
   });
 }
 
@@ -350,7 +369,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(firstHref).toContain('20261213T030000Z');
   expect(secondHref).toContain('https://maps.app.goo.gl/');
 
-  // 1) Interactive Quiz Deck: linear shuffled 8-question trivia (no manual prev/next or dot skipping)
+  // 1) Interactive Quiz Deck: linear shuffled 6-question trivia (no manual prev/next or dot skipping)
   await expect(page.locator('[data-quiz-prev], [data-quiz-next], [data-step-goto]')).toHaveCount(0);
 
   const rightAnswerById: Record<string, number> = {
@@ -359,13 +378,11 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
     clima: 0,
     'caen-mal': 2,
     ojo: 1,
-    ocupacion: 1,
-    edad: 2,
     nacimiento: 3,
   };
 
   const seenIds = new Set<string>();
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     const deckEl = page.locator('[data-active-question]');
     await expect(deckEl).toBeVisible();
     let activeId = (await deckEl.getAttribute('data-active-question')) ?? '';
@@ -380,7 +397,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
       .locator(`[data-question-id="${activeId}"][data-quiz-choice="${rightIdx}"]`)
       .click();
   }
-  expect(seenIds.size).toBe(8);
+  expect(seenIds.size).toBe(6);
 
   // Optional anonymous one-word step inside the quiz (20-char max, can be skipped or submitted)
   await expect(page.locator('[data-quiz-word-step]')).toBeVisible({ timeout: 5000 });
@@ -389,7 +406,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await page.locator('[data-quiz-word-input]').fill('auténtica');
   await page.locator('[data-quiz-word-submit]').click();
 
-  await expect(page.locator('[data-quiz-score]')).toHaveText('8/8', { timeout: 5000 });
+  await expect(page.locator('[data-quiz-score]')).toHaveText('6/6', { timeout: 5000 });
 
   // Anonymous one-word carousel appears right below #fotos with the word + quiz score badge (no stars, no subtitle)
   const fotosSecBox = await page.locator('#fotos').boundingBox();
@@ -398,7 +415,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(palabrasSecBox).toBeTruthy();
   expect(palabrasSecBox!.y).toBeGreaterThan(fotosSecBox!.y);
   await expect(page.locator('[data-anonymous-word]').first()).toHaveText('Auténtica');
-  await expect(page.locator('[data-word-quiz-score]').first()).toHaveText('Quiz 8/8');
+  await expect(page.locator('[data-word-quiz-score]').first()).toHaveText('Quiz 6/6');
   await expect(page.locator('.word-card svg')).toHaveCount(0);
 
   // 2) RSVP link routes through server-side /rsvp?text=... with Dec 12 date & zero phone digits in DOM
@@ -414,7 +431,7 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   expect(decoded).toContain('12 de diciembre');
   expect(decoded).toContain('10:00 p. m.');
   expect(decoded).toContain('acompañante');
-  expect(decoded).toContain('8/8');
+  expect(decoded).toContain('6/6');
 
   // 3) Calendar .ics download (Dec 12 22:00 -05:00 = Dec 13 03:00 UTC)
   const downloadPromise = page.waitForEvent('download');

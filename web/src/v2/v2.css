@@ -810,6 +810,65 @@
   }
 }
 
+@media (max-width: 1023px) {
+  /* Mobile-only section flow: Portada -> Texto -> Confirmación -> Datos del lugar -> Quiz -> Fotos -> Palabras */
+  #contenido {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #contenido > * {
+    min-width: 0;
+  }
+
+  .bx-invite-section,
+  .bx-invite-layout {
+    display: contents;
+  }
+
+  .bx-hero {
+    order: 1;
+    width: 100%;
+  }
+
+  .bx-note-col {
+    order: 2;
+    width: 100%;
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: clamp(2.5rem, 5vw, 3.8rem) 1.25rem;
+  }
+
+  .bx-closing-section {
+    order: 3;
+    width: 100%;
+  }
+
+  .bx-data-col {
+    order: 4;
+    width: 100%;
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: clamp(2.5rem, 5vw, 3.8rem) 1.25rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .bx-quiz-section {
+    order: 5;
+    width: 100%;
+  }
+
+  .bx-photos-section {
+    order: 6;
+    width: 100%;
+  }
+
+  .bx-words-section {
+    order: 7;
+    width: 100%;
+  }
+}
+
 @media (min-width: 1024px) {
   .bx-invite-layout {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
