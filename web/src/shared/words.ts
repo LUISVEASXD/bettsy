@@ -1,3 +1,5 @@
+import { createWindowedMarkers } from './carousel-dots';
+
 export interface AnonymousWordItem {
   id: string;
   word: string;
@@ -130,19 +132,11 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     footerBar.className = 'photos-footer-bar';
     footerBar.hidden = total <= 1;
 
-    const markersNav = document.createElement('nav');
-    markersNav.className = 'photos-markers';
-    markersNav.setAttribute('aria-label', 'Elegir palabra');
-
-    const markers: HTMLButtonElement[] = slides.map((_s, idx) => {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'photos-marker';
-      dot.setAttribute('aria-label', `Ir a la palabra ${idx + 1} de ${total}`);
-      if (idx === 0) dot.setAttribute('aria-current', 'true');
-      dot.addEventListener('click', () => scrollToSlide(idx));
-      markersNav.appendChild(dot);
-      return dot;
+    const markersCtrl = createWindowedMarkers({
+      total,
+      navLabel: 'Elegir palabra',
+      getItemLabel: (idx) => `Ir a la palabra ${idx + 1} de ${total}`,
+      onSelect: (idx) => scrollToSlide(idx),
     });
 
     const autoplayBtn = document.createElement('button');
@@ -150,12 +144,11 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     autoplayBtn.className = 'photos-autoplay-btn';
     autoplayBtn.dataset.wordsAutoplay = '';
 
-    footerBar.append(markersNav, autoplayBtn);
+    footerBar.append(markersCtrl.nav, markersCtrl.counter, autoplayBtn);
     carousel.append(controls, track, footerBar);
     stageEl.appendChild(carousel);
 
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let activeIdx = 0;
     let pendingTarget: number | null = null;
     let rafId: number | null = null;
     let fallbackTimer: number | null = null;
@@ -183,12 +176,7 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     };
 
     const setActiveMarker = (idx: number) => {
-      if (idx === activeIdx && markers[idx]?.getAttribute('aria-current') === 'true') return;
-      activeIdx = idx;
-      markers.forEach((btn, i) => {
-        if (i === idx) btn.setAttribute('aria-current', 'true');
-        else btn.removeAttribute('aria-current');
-      });
+      markersCtrl.update(idx);
     };
 
     const scrollToSlide = (targetIdx: number) => {

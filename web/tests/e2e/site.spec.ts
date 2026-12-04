@@ -675,3 +675,85 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
   await dialog.locator('.lightbox-close').click();
   await expect(dialog).toBeHidden();
 });
+
+test('carousel pagination caps markers to a single 7-dot Instagram window with 25 photos & words on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockExternalMaps(page);
+  const now = new Date().toISOString();
+  const manyPhotos = Array.from({ length: 25 }, (_v, idx) => ({
+    id: `bulk-${idx + 1}`,
+    firstName: 'Invitado',
+    lastName: `#${idx + 1}`,
+    mediaType: 'image',
+    cropX: 50,
+    cropY: 22,
+    cropZoom: 1,
+    url: `/uploads/bulk-${idx + 1}.jpg`,
+    width: 480,
+    height: 640,
+    uploadedAt: now,
+  }));
+  const manyWords = Array.from({ length: 25 }, (_v, idx) => ({
+    id: `w-bulk-${idx + 1}`,
+    word: `Palabra${idx + 1}`,
+    score: 6,
+    total: 6,
+    createdAt: now,
+  }));
+
+  await page.route('**/api/photos', async (routeReq) => {
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ uploadEnabled: true, unlocked: false, photos: manyPhotos }),
+    });
+  });
+  await page.route('**/api/words', async (routeReq) => {
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ enabled: true, words: manyWords }),
+    });
+  });
+  await page.route('**/uploads/*.jpg', async (routeReq) => {
+    await routeReq.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: Buffer.from(TINY_PNG_BASE64, 'base64'),
+    });
+  });
+
+  await page.goto('/v2/', { waitUntil: 'networkidle' });
+
+  for (const section of ['#fotos', '#palabras']) {
+    const markers = page.locator(`${section} .photos-marker`);
+    await expect(markers).toHaveCount(7);
+    await expect(markers.nth(5)).toHaveAttribute('data-dot-size', 'md');
+    await expect(markers.nth(6)).toHaveAttribute('data-dot-size', 'sm');
+    await expect(page.locator(`${section} .photos-counter`)).toHaveText('1 / 25');
+
+    const singleRow = await page.evaluate((sel) => {
+      const bar = document.querySelector<HTMLElement>(`${sel} .photos-footer-bar`);
+      const nav = document.querySelector<HTMLElement>(`${sel} .photos-markers`);
+      if (!bar || !nav) return false;
+      const br = bar.getBoundingClientRect();
+      const nr = nav.getBoundingClientRect();
+      return (
+        nr.height <= 34 &&
+        br.height <= 36 &&
+        bar.scrollWidth <= bar.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      );
+    }, section);
+    expect(singleRow).toBe(true);
+  }
+
+  // Clicking the rightmost visible dot shifts the window and tapers both sides
+  await page.locator('#fotos .photos-marker').nth(6).click();
+  await expect(page.locator('#fotos .photos-counter')).toHaveText('7 / 25');
+  await expect(page.locator('#fotos .photos-marker').first()).toHaveAttribute('data-dot-size', 'sm');
+  await expect(page.locator('#fotos .photos-marker').nth(3)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#fotos .photos-marker').last()).toHaveAttribute('data-dot-size', 'sm');
+});
