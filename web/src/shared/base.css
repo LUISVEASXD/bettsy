@@ -1110,12 +1110,6 @@ progress.quiz-progress::-moz-progress-bar {
   opacity: 0.78;
 }
 
-@media (min-width: 820px) {
-  .words-controls {
-    top: 38%;
-  }
-}
-
 /* =========================================================
    Redesigned Boutique Editorial RSVP Form (V1, V2, V3)
    ========================================================= */
@@ -1408,51 +1402,6 @@ progress.quiz-progress::-moz-progress-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
-}
-
-.photos-controls {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.45rem;
-}
-
-@media (min-width: 820px) {
-  .photos-controls {
-    position: absolute;
-    inset-inline: 0.25rem;
-    top: 41%;
-    transform: translateY(-50%);
-    z-index: 3;
-    justify-content: space-between;
-    pointer-events: none;
-  }
-}
-
-.photos-arrow {
-  pointer-events: auto;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 999px;
-  border: 1px solid rgba(227, 195, 173, 0.45);
-  background: rgba(20, 11, 13, 0.88);
-  color: var(--accent, #e3c3ad);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease;
-}
-
-.photos-arrow:hover:not(:disabled) {
-  background: var(--accent, #e3c3ad);
-  color: var(--bg, #140b0d);
-}
-
-.photos-arrow:disabled {
-  opacity: 0.28;
-  cursor: not-allowed;
 }
 
 .photos-track {

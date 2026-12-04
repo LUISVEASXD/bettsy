@@ -63,26 +63,6 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     carousel.setAttribute('aria-roledescription', 'carousel');
     carousel.setAttribute('aria-label', 'Carrusel anónimo de palabras sobre Bettsy');
 
-    const controls = document.createElement('div');
-    controls.className = 'photos-controls words-controls';
-    controls.hidden = total <= 1;
-
-    const prevBtn = document.createElement('button');
-    prevBtn.type = 'button';
-    prevBtn.className = 'photos-arrow';
-    prevBtn.setAttribute('aria-label', 'Palabra anterior');
-    prevBtn.innerHTML =
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
-
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'photos-arrow';
-    nextBtn.setAttribute('aria-label', 'Siguiente palabra');
-    nextBtn.innerHTML =
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
-
-    controls.append(prevBtn, nextBtn);
-
     const track = document.createElement('div');
     track.className = 'words-track';
     if (total <= 3) {
@@ -143,7 +123,7 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     });
 
     footerBar.append(markersCtrl.nav);
-    carousel.append(controls, track, footerBar);
+    carousel.append(track, footerBar);
     stageEl.appendChild(carousel);
 
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -192,15 +172,18 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       setActiveMarker(nearestIndex());
     };
 
-    prevBtn.addEventListener('click', () => {
-      pauseAutoplayFromUser();
-      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
-      scrollToSlide(baseIdx - 1);
-    });
-    nextBtn.addEventListener('click', () => {
-      pauseAutoplayFromUser();
-      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
-      scrollToSlide(baseIdx + 1);
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        pauseAutoplayFromUser();
+        const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+        scrollToSlide(baseIdx - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        pauseAutoplayFromUser();
+        const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+        scrollToSlide(baseIdx + 1);
+      }
     });
 
     const supportsScrollEnd = 'onscrollend' in window;

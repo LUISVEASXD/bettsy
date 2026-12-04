@@ -1433,28 +1433,6 @@ export function mountGuestPhotos(
 
     const total = photos.length;
 
-    const controls = document.createElement('div');
-    controls.className = 'photos-controls';
-    controls.hidden = total <= 1;
-
-    const prevBtn = document.createElement('button');
-    prevBtn.type = 'button';
-    prevBtn.className = 'photos-arrow';
-    prevBtn.dataset.direction = 'previous';
-    prevBtn.setAttribute('aria-label', 'Foto anterior');
-    prevBtn.innerHTML =
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
-
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'photos-arrow';
-    nextBtn.dataset.direction = 'next';
-    nextBtn.setAttribute('aria-label', 'Siguiente foto');
-    nextBtn.innerHTML =
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
-
-    controls.append(prevBtn, nextBtn);
-
     const track = document.createElement('div');
     track.className = 'photos-track';
     if (total <= 3) {
@@ -1802,7 +1780,7 @@ export function mountGuestPhotos(
     });
 
     footerBar.append(markersCtrl.nav);
-    carousel.append(controls, track, liveStatus, footerBar);
+    carousel.append(track, liveStatus, footerBar);
     stageEl.appendChild(carousel);
 
     // Carousel behavior: measured track.scrollBy, live rAF markers, settled-scroll status & auto-pause on touch/interaction
@@ -1866,16 +1844,18 @@ export function mountGuestPhotos(
       settledIndex = idx;
     };
 
-    prevBtn.addEventListener('click', () => {
-      pauseAutoplayFromUser();
-      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
-      scrollToSlide(baseIdx - 1);
-    });
-
-    nextBtn.addEventListener('click', () => {
-      pauseAutoplayFromUser();
-      const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
-      scrollToSlide(baseIdx + 1);
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        pauseAutoplayFromUser();
+        const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+        scrollToSlide(baseIdx - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        pauseAutoplayFromUser();
+        const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
+        scrollToSlide(baseIdx + 1);
+      }
     });
 
     const supportsScrollEnd = 'onscrollend' in window;

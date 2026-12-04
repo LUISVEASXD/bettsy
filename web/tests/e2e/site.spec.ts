@@ -735,6 +735,8 @@ test('carousel pagination caps markers to a single 7-dot Instagram window with 2
     await expect(visibleMarkers.nth(6)).toHaveAttribute('data-dot-size', 'sm');
     await expect(page.locator(`${section} .photos-counter`)).toHaveCount(0);
     await expect(page.locator(`${section} .photos-autoplay-btn`)).toHaveCount(0);
+    await expect(page.locator(`${section} .photos-arrow`)).toHaveCount(0);
+    await expect(page.locator(`${section} .photos-controls`)).toHaveCount(0);
 
     const singleRow = await page.evaluate((sel) => {
       const bar = document.querySelector<HTMLElement>(`${sel} .photos-footer-bar`);
@@ -752,11 +754,11 @@ test('carousel pagination caps markers to a single 7-dot Instagram window with 2
     expect(singleRow).toBe(true);
   }
 
-  // Stepping forward into the middle translates the dot rail; reversing left immediately moves active dot left
-  const nextPhotosBtn = page.locator('#fotos [aria-label="Siguiente foto"]');
-  const prevPhotosBtn = page.locator('#fotos [aria-label="Foto anterior"]');
+  // Stepping forward into the middle via keyboard/dots translates the dot rail; reversing left immediately moves active dot left
+  const photosTrack = page.locator('#fotos .photos-track');
+  await photosTrack.focus();
   for (let i = 0; i < 6; i++) {
-    await nextPhotosBtn.click();
+    await page.keyboard.press('ArrowRight');
   }
   await page.waitForTimeout(350);
   const afterForward = await page.evaluate(() => {
@@ -778,7 +780,7 @@ test('carousel pagination caps markers to a single 7-dot Instagram window with 2
   expect(afterForward.lastSize).toBe('sm');
 
   // Reversing left moves the active dot visibly to the left slot (different transform X)
-  await prevPhotosBtn.click();
+  await page.keyboard.press('ArrowLeft');
   await page.waitForTimeout(320);
   const afterReverse = await page.evaluate(() => {
     const active = document.querySelector<HTMLElement>('#fotos .photos-marker[aria-current="true"]');
