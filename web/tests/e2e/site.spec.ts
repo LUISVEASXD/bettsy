@@ -572,7 +572,8 @@ test('interactive flows (Dec 12 date, live Google Maps embed & recovery, quiz, p
     });
   });
   expect(cardBoundsOk).toBe(true);
-  await expect(page.locator('[data-carousel-autoplay]')).toBeVisible();
+  await expect(page.locator('[data-carousel-autoplay]')).toHaveCount(0);
+  await expect(page.locator('.photos-counter')).toHaveCount(0);
   await expect(page.locator('[data-photos-count]')).toContainText('Sube tus recuerdos con Bettsy y déjale un bonito mensaje.');
   await expect(page.locator('[data-photos-count]')).toContainText('Toca una tarjeta para voltearla');
   await expect(page.locator('[data-photos-count]')).toContainText('Mantén presionada para ampliar');
@@ -728,11 +729,12 @@ test('carousel pagination caps markers to a single 7-dot Instagram window with 2
   await page.goto('/v2/', { waitUntil: 'networkidle' });
 
   for (const section of ['#fotos', '#palabras']) {
-    const markers = page.locator(`${section} .photos-marker`);
-    await expect(markers).toHaveCount(7);
-    await expect(markers.nth(5)).toHaveAttribute('data-dot-size', 'md');
-    await expect(markers.nth(6)).toHaveAttribute('data-dot-size', 'sm');
-    await expect(page.locator(`${section} .photos-counter`)).toHaveText('1 / 25');
+    const visibleMarkers = page.locator(`${section} .photos-marker:not([data-dot-size="hidden"])`);
+    await expect(visibleMarkers).toHaveCount(7);
+    await expect(visibleMarkers.nth(5)).toHaveAttribute('data-dot-size', 'md');
+    await expect(visibleMarkers.nth(6)).toHaveAttribute('data-dot-size', 'sm');
+    await expect(page.locator(`${section} .photos-counter`)).toHaveCount(0);
+    await expect(page.locator(`${section} .photos-autoplay-btn`)).toHaveCount(0);
 
     const singleRow = await page.evaluate((sel) => {
       const bar = document.querySelector<HTMLElement>(`${sel} .photos-footer-bar`);
@@ -750,10 +752,41 @@ test('carousel pagination caps markers to a single 7-dot Instagram window with 2
     expect(singleRow).toBe(true);
   }
 
-  // Clicking the rightmost visible dot shifts the window and tapers both sides
-  await page.locator('#fotos .photos-marker').nth(6).click();
-  await expect(page.locator('#fotos .photos-counter')).toHaveText('7 / 25');
-  await expect(page.locator('#fotos .photos-marker').first()).toHaveAttribute('data-dot-size', 'sm');
-  await expect(page.locator('#fotos .photos-marker').nth(3)).toHaveAttribute('aria-current', 'true');
-  await expect(page.locator('#fotos .photos-marker').last()).toHaveAttribute('data-dot-size', 'sm');
+  // Stepping forward into the middle translates the dot rail; reversing left immediately moves active dot left
+  const nextPhotosBtn = page.locator('#fotos [aria-label="Siguiente foto"]');
+  const prevPhotosBtn = page.locator('#fotos [aria-label="Foto anterior"]');
+  for (let i = 0; i < 6; i++) {
+    await nextPhotosBtn.click();
+  }
+  await page.waitForTimeout(350);
+  const afterForward = await page.evaluate(() => {
+    const active = document.querySelector<HTMLElement>('#fotos .photos-marker[aria-current="true"]');
+    const visible = Array.from(
+      document.querySelectorAll<HTMLElement>('#fotos .photos-marker:not([data-dot-size="hidden"])'),
+    );
+    return {
+      activeSlide: active?.dataset.slideIdx ?? '',
+      activeTransform: active?.style.transform ?? '',
+      visibleCount: visible.length,
+      firstSize: visible[0]?.dataset.dotSize ?? '',
+      lastSize: visible[visible.length - 1]?.dataset.dotSize ?? '',
+    };
+  });
+  expect(afterForward.activeSlide).toBe('6');
+  expect(afterForward.visibleCount).toBe(7);
+  expect(afterForward.firstSize).toBe('sm');
+  expect(afterForward.lastSize).toBe('sm');
+
+  // Reversing left moves the active dot visibly to the left slot (different transform X)
+  await prevPhotosBtn.click();
+  await page.waitForTimeout(320);
+  const afterReverse = await page.evaluate(() => {
+    const active = document.querySelector<HTMLElement>('#fotos .photos-marker[aria-current="true"]');
+    return {
+      activeSlide: active?.dataset.slideIdx ?? '',
+      activeTransform: active?.style.transform ?? '',
+    };
+  });
+  expect(afterReverse.activeSlide).toBe('5');
+  expect(afterReverse.activeTransform).not.toBe(afterForward.activeTransform);
 });

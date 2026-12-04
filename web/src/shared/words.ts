@@ -136,15 +136,13 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       total,
       navLabel: 'Elegir palabra',
       getItemLabel: (idx) => `Ir a la palabra ${idx + 1} de ${total}`,
-      onSelect: (idx) => scrollToSlide(idx),
+      onSelect: (idx) => {
+        pauseAutoplayFromUser();
+        scrollToSlide(idx);
+      },
     });
 
-    const autoplayBtn = document.createElement('button');
-    autoplayBtn.type = 'button';
-    autoplayBtn.className = 'photos-autoplay-btn';
-    autoplayBtn.dataset.wordsAutoplay = '';
-
-    footerBar.append(markersCtrl.nav, markersCtrl.counter, autoplayBtn);
+    footerBar.append(markersCtrl.nav);
     carousel.append(controls, track, footerBar);
     stageEl.appendChild(carousel);
 
@@ -153,8 +151,8 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     let rafId: number | null = null;
     let fallbackTimer: number | null = null;
     let autoplayTimer: number | null = null;
-    let userPaused = false;
-    let interactionPaused = false;
+    let manualPaused = false;
+    let hoverPaused = false;
 
     const slideCenterDelta = (slide: HTMLElement): number => {
       const tr = track.getBoundingClientRect();
@@ -195,10 +193,12 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
     };
 
     prevBtn.addEventListener('click', () => {
+      pauseAutoplayFromUser();
       const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
       scrollToSlide(baseIdx - 1);
     });
     nextBtn.addEventListener('click', () => {
+      pauseAutoplayFromUser();
       const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
       scrollToSlide(baseIdx + 1);
     });
@@ -224,17 +224,6 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       track.addEventListener('scrollend', onSettled);
     }
 
-    const syncAutoplayBtn = () => {
-      autoplayBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-      autoplayBtn.setAttribute(
-        'aria-label',
-        userPaused ? 'Reanudar carrusel de palabras' : 'Pausar carrusel de palabras',
-      );
-      autoplayBtn.innerHTML = userPaused
-        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
-        : '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>';
-    };
-
     const stopAutoplay = () => {
       if (autoplayTimer !== null) {
         window.clearInterval(autoplayTimer);
@@ -242,9 +231,14 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       }
     };
 
+    const pauseAutoplayFromUser = () => {
+      manualPaused = true;
+      stopAutoplay();
+    };
+
     const startAutoplay = () => {
       stopAutoplay();
-      if (total < 2 || userPaused || interactionPaused || document.hidden) return;
+      if (total < 2 || manualPaused || hoverPaused || document.hidden) return;
       autoplayTimer = window.setInterval(() => {
         if (document.hidden || document.querySelector('dialog[open]')) return;
         const baseIdx = pendingTarget !== null ? pendingTarget : nearestIndex();
@@ -252,43 +246,57 @@ export function mountAnonymousWords(root: HTMLElement | null): AnonymousWordsCon
       }, WORDS_AUTOPLAY_MS);
     };
 
-    autoplayBtn.addEventListener('click', () => {
-      userPaused = !userPaused;
-      syncAutoplayBtn();
-      if (userPaused) stopAutoplay();
-      else startAutoplay();
-    });
-
-    const onPauseEnter = () => {
-      interactionPaused = true;
+    const onHoverEnter = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      hoverPaused = true;
       stopAutoplay();
     };
-    const onPauseLeave = () => {
-      interactionPaused = false;
+    const onHoverLeave = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      hoverPaused = false;
       startAutoplay();
+    };
+    const onFocusIn = () => {
+      hoverPaused = true;
+      stopAutoplay();
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (!carousel.contains(e.relatedTarget as Node | null)) {
+        hoverPaused = false;
+        startAutoplay();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') {
+        pauseAutoplayFromUser();
+      } else {
+        hoverPaused = true;
+        stopAutoplay();
+      }
     };
     const onVisibility = () => {
       if (document.hidden) stopAutoplay();
       else startAutoplay();
     };
 
-    carousel.addEventListener('pointerenter', onPauseEnter);
-    carousel.addEventListener('pointerleave', onPauseLeave);
-    carousel.addEventListener('focusin', onPauseEnter);
-    carousel.addEventListener('focusout', (e) => {
-      if (!carousel.contains(e.relatedTarget as Node | null)) onPauseLeave();
-    });
+    carousel.addEventListener('pointerdown', onPointerDown);
+    track.addEventListener('touchstart', pauseAutoplayFromUser, { passive: true });
+    track.addEventListener('wheel', pauseAutoplayFromUser, { passive: true });
+    carousel.addEventListener('pointerenter', onHoverEnter);
+    carousel.addEventListener('pointerleave', onHoverLeave);
+    carousel.addEventListener('focusin', onFocusIn);
+    carousel.addEventListener('focusout', onFocusOut);
     document.addEventListener('visibilitychange', onVisibility);
 
     cleanupCarousel = () => {
       stopAutoplay();
+      markersCtrl.destroy();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
 
     setActiveMarker(0);
-    syncAutoplayBtn();
     startAutoplay();
   };
 
